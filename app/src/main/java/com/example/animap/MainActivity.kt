@@ -13,14 +13,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.animap.data.model.Report
 import com.example.animap.ui.auth.AuthViewModel
 import com.example.animap.ui.auth.LoginScreen
 import com.example.animap.ui.auth.RegisterScreen
+import com.example.animap.ui.home.HomeScreen
+import com.example.animap.ui.onboarding.PermissionsScreen
+import com.example.animap.ui.onboarding.ReadyScreen
 import com.example.animap.ui.opening.OpeningScreen
 import com.example.animap.ui.theme.AniMapTheme
 import com.google.firebase.auth.FirebaseAuth
-import com.example.animap.ui.onboarding.PermissionsScreen
-import com.example.animap.ui.onboarding.ReadyScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,16 +33,15 @@ class MainActivity : ComponentActivity() {
                 val prefs = remember { getSharedPreferences("animap", MODE_PRIVATE) }
                 fun afterAuth() = if (prefs.getBoolean("onboarded", false)) "home" else "permissions"
 
-                // Skip auth if a Firebase session (including a guest) already exists,
-                // routing to onboarding if not yet completed.
                 var screen by rememberSaveable {
                     mutableStateOf(
                         if (FirebaseAuth.getInstance().currentUser != null) afterAuth() else "opening"
                     )
                 }
 
-                // Same instance is shared with RegisterScreen if it also calls viewModel()
-                // from this activity.
+                // Holds the selected report when navigating to a detail view
+                var selectedReport by remember { mutableStateOf<Report?>(null) }
+
                 val authVm: AuthViewModel = viewModel()
                 val authState by authVm.state.collectAsState()
 
@@ -49,9 +50,21 @@ class MainActivity : ComponentActivity() {
                     screen = to
                 }
 
-                // Back goes to "opening" only from the auth screens. From other screens it exits the app.
+                // Back goes to "opening" from auth screens, or back to "home" from home sub-screens
                 BackHandler(enabled = screen == "register" || screen == "login") {
                     navigate("opening")
+                }
+                BackHandler(
+                    enabled = screen in listOf(
+                        "create_report",
+                        "notifications",
+                        "report_detail",
+                        "map",
+                        "tasks",
+                        "profile"
+                    )
+                ) {
+                    screen = "home"
                 }
 
                 when (screen) {
@@ -105,8 +118,27 @@ class MainActivity : ComponentActivity() {
                         },
                     )
 
-                    "home" -> {
-                        // TODO: your map / home screen
+                    "home" -> HomeScreen(
+                        onOpenNotifications = { screen = "notifications" },
+                        onOpenReportForm = { screen = "create_report" },
+                        onSelectReport = { report ->
+                            selectedReport = report
+                            screen = "report_detail"
+                        },
+                        onNavigateTab = { tab ->
+                            screen = when (tab) {
+                                "Home" -> "home"
+                                "Map" -> "map"
+                                "My Tasks" -> "tasks"
+                                "Profile" -> "profile"
+                                else -> "home"
+                            }
+                        }
+                    )
+
+                    // Placeholder branches for next screens (pressing system Back returns to "home")
+                    "create_report", "notifications", "report_detail", "map", "tasks", "profile" -> {
+                        // Replace each case with its Composable as you build it
                     }
                 }
             }
