@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "57492992236",
+    "project_id": "animap-d1e4b",
+    "storage_bucket": "animap-d1e4b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:57492992236:android:6721474fe964417c8c35c9",
+        "android_client_info": {
+          "package_name": "com.example.animap"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFuZ3wmw0wTYGwhWkwpdDi4Z13aESQLT0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
