@@ -5,10 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -18,6 +19,8 @@ import com.example.animap.ui.auth.RegisterScreen
 import com.example.animap.ui.opening.OpeningScreen
 import com.example.animap.ui.theme.AniMapTheme
 import com.google.firebase.auth.FirebaseAuth
+import com.example.animap.ui.onboarding.PermissionsScreen
+import com.example.animap.ui.onboarding.ReadyScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,10 +28,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AniMapTheme {
-                // Skip auth if a Firebase session (including a guest) already exists.
+                val prefs = remember { getSharedPreferences("animap", MODE_PRIVATE) }
+                fun afterAuth() = if (prefs.getBoolean("onboarded", false)) "home" else "permissions"
+
+                // Skip auth if a Firebase session (including a guest) already exists,
+                // routing to onboarding if not yet completed.
                 var screen by rememberSaveable {
                     mutableStateOf(
-                        if (FirebaseAuth.getInstance().currentUser != null) "home" else "opening"
+                        if (FirebaseAuth.getInstance().currentUser != null) afterAuth() else "opening"
                     )
                 }
 
@@ -42,7 +49,7 @@ class MainActivity : ComponentActivity() {
                     screen = to
                 }
 
-                // Back goes to "opening" only from the auth screens. From "home" it exits the app.
+                // Back goes to "opening" only from the auth screens. From other screens it exits the app.
                 BackHandler(enabled = screen == "register" || screen == "login") {
                     navigate("opening")
                 }
@@ -56,7 +63,7 @@ class MainActivity : ComponentActivity() {
                     "register" -> RegisterScreen(
                         onSignedIn = {
                             authVm.consumeSignedIn()
-                            screen = "home"
+                            screen = afterAuth()
                         },
                         onLogInTab = { navigate("login") }
                     )
@@ -65,7 +72,7 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(authState.signedIn) {
                             if (authState.signedIn) {
                                 authVm.consumeSignedIn()
-                                screen = "home"
+                                screen = afterAuth()
                             }
                         }
                         LoginScreen(
@@ -84,6 +91,19 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+
+                    "permissions" -> PermissionsScreen(
+                        onContinue = { screen = "ready" },
+                        onMaybeLater = { screen = "ready" },
+                    )
+
+                    "ready" -> ReadyScreen(
+                        role = authState.role,
+                        onStart = {
+                            prefs.edit().putBoolean("onboarded", true).apply()
+                            screen = "home"
+                        },
+                    )
 
                     "home" -> {
                         // TODO: your map / home screen
