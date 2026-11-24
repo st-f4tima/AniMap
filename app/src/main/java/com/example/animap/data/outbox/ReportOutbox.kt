@@ -74,7 +74,18 @@ class ReportOutbox private constructor(private val appContext: Context) {
         scheduleSync(replace = true)
     }
 
-    fun syncNow() = scheduleSync(replace = true)
+    fun syncNow() {
+        val current = _items.value
+        if (current.any { it.state == SyncState.FAILED }) {
+            val reset = current.map {
+                if (it.state == SyncState.FAILED) it.copy(state = SyncState.PENDING, attempts = 0, lastError = null)
+                else it
+            }
+            _items.value = reset
+            reset.filter { it.state == SyncState.PENDING }.forEach { write(it) }
+        }
+        scheduleSync(replace = true)
+    }
 
     fun scheduleSync(replace: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<SyncReportsWorker>()

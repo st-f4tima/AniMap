@@ -1,9 +1,10 @@
 package com.example.animap.data.outbox
 
 import android.content.Context
-import android.net.Uri
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.example.animap.data.remote.SupabaseProvider
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -11,9 +12,10 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreException.Code
-import com.google.firebase.storage.FirebaseStorage
-import com.google.firebase.storage.StorageException
-import com.google.firebase.storage.StorageMetadata
+import io.github.jan.supabase.exceptions.HttpRequestException
+import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.tasks.await
@@ -46,6 +48,7 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
                 outbox.update(report.id) { it.copy(state = SyncState.PENDING) }
                 throw e
             } catch (e: Exception) {
+                Log.e("SyncReportsWorker", "Upload failed: ${e.message}", e)
                 val retry = isRetryable(e) && attempts < MAX_ATTEMPTS
                 if (retry) retryLater = true
                 outbox.update(report.id) {
@@ -60,18 +63,21 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
         val uid = r.reporterUid ?: FirebaseAuth.getInstance().currentUser?.uid
         ?: throw IllegalStateException(NOT_SIGNED_IN)
 
-        // 1) Photo (skipped if a previous attempt already uploaded it)
+        // 1) Photo -> Supabase Storage (skipped if a previous attempt already uploaded it)
         var photoUrl = r.photoUrl
         val photo = outbox.photoFile(r)
         if (photoUrl == null && photo != null) {
-            val ref = FirebaseStorage.getInstance().reference.child("reports/$uid/${r.id}.jpg")
-            val meta = StorageMetadata.Builder().setContentType("image/jpeg").build()
-            ref.putFile(Uri.fromFile(photo), meta).await()
-            photoUrl = ref.downloadUrl.await().toString()
+            val storagePath = "$uid/${r.id}.jpg"
+            val bucket = SupabaseProvider.client.storage.from("report-photos")
+            bucket.upload(path = storagePath, data = photo.readBytes()) {
+                contentType = ContentType.Image.JPEG
+                upsert = true
+            }
+            photoUrl = bucket.publicUrl(storagePath)
             outbox.update(r.id) { it.copy(photoUrl = photoUrl) }
         }
 
-        // 2) Report: public doc has an approximate spot, the exact pin lives in a private subdoc.
+        // 2) Report -> Cloud Firestore (public doc has approximate spot, exact pin lives in private subdoc)
         val (approxLat, approxLng) = approximate(r.lat, r.lng)
         val db = FirebaseFirestore.getInstance()
         val reportRef = db.collection("reports").document(r.id)
@@ -110,15 +116,16 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
     }
 
     private fun isRetryable(e: Exception): Boolean = when (e) {
-        is FirebaseNetworkException, is IOException -> true
+        is FirebaseNetworkException, is HttpRequestException, is IOException -> true
         is FirebaseFirestoreException -> e.code in RETRYABLE_FIRESTORE
-        is StorageException -> e.errorCode == StorageException.ERROR_RETRY_LIMIT_EXCEEDED || e.cause is IOException
+        is RestException -> e.statusCode >= 500 || e.statusCode == 408 || e.statusCode == 429
         else -> false
     }
 
     private fun friendly(e: Exception): String = when {
         e is IllegalStateException && e.message == NOT_SIGNED_IN -> "Sign in again to send this report."
         e is FirebaseFirestoreException && e.code == Code.PERMISSION_DENIED -> "This report isn't allowed to be sent."
+        e is RestException && (e.statusCode == 401 || e.statusCode == 403) -> "Photo upload denied. Sign in again."
         isRetryable(e) -> "No connection. Will retry."
         else -> e.localizedMessage ?: "Couldn't send the report."
     }
