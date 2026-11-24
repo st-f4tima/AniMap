@@ -18,6 +18,7 @@ import com.example.animap.ui.auth.AuthViewModel
 import com.example.animap.ui.auth.LoginScreen
 import com.example.animap.ui.auth.RegisterScreen
 import com.example.animap.ui.home.HomeScreen
+import com.example.animap.ui.map.MapScreen
 import com.example.animap.ui.onboarding.PermissionsScreen
 import com.example.animap.ui.onboarding.ReadyScreen
 import com.example.animap.ui.opening.OpeningScreen
@@ -48,6 +49,16 @@ class MainActivity : ComponentActivity() {
                 fun navigate(to: String) {
                     authVm.resetForm()
                     screen = to
+                }
+
+                fun goToTab(tab: String) {
+                    screen = when (tab) {
+                        "Home" -> "home"
+                        "Map" -> "map"
+                        "My Tasks" -> "tasks"
+                        "Profile" -> "profile"
+                        else -> "home"
+                    }
                 }
 
                 // Back goes to "opening" from auth screens, or back to "home" from home sub-screens
@@ -125,19 +136,17 @@ class MainActivity : ComponentActivity() {
                             selectedReport = report
                             screen = "report_detail"
                         },
-                        onNavigateTab = { tab ->
-                            screen = when (tab) {
-                                "Home" -> "home"
-                                "Map" -> "map"
-                                "My Tasks" -> "tasks"
-                                "Profile" -> "profile"
-                                else -> "home"
-                            }
-                        }
+                        onNavigateTab = ::goToTab
+                    )
+
+                    "map" -> MapScreen(
+                        onNavigateTab = ::goToTab,
+                        onOpenReportForm = { screen = "create_report" },
+                        onViewDetails = { screen = "report_detail" }, // wire the report id in later
                     )
 
                     // Placeholder branches for next screens (pressing system Back returns to "home")
-                    "create_report", "notifications", "report_detail", "map", "tasks", "profile" -> {
+                    "create_report", "notifications", "report_detail", "tasks", "profile" -> {
                         // Replace each case with its Composable as you build it
                     }
                 }
