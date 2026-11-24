@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.animap.data.model.Report
+import com.example.animap.data.outbox.ReportOutbox
 import com.example.animap.ui.auth.AuthViewModel
 import com.example.animap.ui.auth.LoginScreen
 import com.example.animap.ui.auth.RegisterScreen
@@ -22,6 +23,7 @@ import com.example.animap.ui.map.MapScreen
 import com.example.animap.ui.onboarding.PermissionsScreen
 import com.example.animap.ui.onboarding.ReadyScreen
 import com.example.animap.ui.opening.OpeningScreen
+import com.example.animap.ui.report.flow.ReportFlowScreen
 import com.example.animap.ui.theme.AniMapTheme
 import com.google.firebase.auth.FirebaseAuth
 
@@ -29,6 +31,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Retry any leftover reports after an app update or reboot
+        ReportOutbox.get(applicationContext).scheduleSync()
+
         setContent {
             AniMapTheme {
                 val prefs = remember { getSharedPreferences("animap", MODE_PRIVATE) }
@@ -67,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 }
                 BackHandler(
                     enabled = screen in listOf(
-                        "create_report",
+                        "report",
                         "notifications",
                         "report_detail",
                         "map",
@@ -131,7 +137,7 @@ class MainActivity : ComponentActivity() {
 
                     "home" -> HomeScreen(
                         onOpenNotifications = { screen = "notifications" },
-                        onOpenReportForm = { screen = "create_report" },
+                        onOpenReportForm = { screen = "report" },
                         onSelectReport = { report ->
                             selectedReport = report
                             screen = "report_detail"
@@ -141,14 +147,14 @@ class MainActivity : ComponentActivity() {
 
                     "map" -> MapScreen(
                         onNavigateTab = ::goToTab,
-                        onOpenReportForm = { screen = "create_report" },
+                        onOpenReportForm = { screen = "report" },
                         onViewDetails = { screen = "report_detail" }, // wire the report id in later
                     )
 
-                    // Placeholder branches for next screens (pressing system Back returns to "home")
-                    "create_report", "notifications", "report_detail", "tasks", "profile" -> {
-                        // Replace each case with its Composable as you build it
-                    }
+                    "report" -> ReportFlowScreen(
+                        onClose = { screen = "home" },
+                        onViewTasks = { screen = "home" }, // point at your My Tasks screen when it exists
+                    )
                 }
             }
         }
