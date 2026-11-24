@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
@@ -29,18 +28,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.remember
 import com.example.animap.data.model.Report
 import com.example.animap.data.model.ReportFilter
+import com.example.animap.ui.components.AniMapBottomBar
 import com.google.firebase.Timestamp
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -50,7 +45,6 @@ private val CreamBg = Color(0xFFFAF4EB)
 private val CardSurface = Color(0xFFFFFDF9)
 private val CardBorder = Color(0xFFEBE0D0)
 private val PrimaryOrange = Color(0xFFE87424)
-private val SoftOrangePill = Color(0xFFFBE7D6)
 private val PendingBannerBg = Color(0xFFFCECC9)
 private val OfflineBarBg = Color(0xFF2B180A)
 private val TextPrimary = Color(0xFF241A12)
@@ -92,11 +86,11 @@ fun HomeScreen(
             }
         },
         bottomBar = {
-            AnimapBottomBar(
-                selectedTab = "Home",
-                myTasksBadge = state.myTasksCount,
-                onTabClick = onNavigateTab,
-                onReportClick = onOpenReportForm
+            AniMapBottomBar(
+                selected = "Home",
+                onNavigate = onNavigateTab,
+                onReport = onOpenReportForm,
+                tasksBadge = state.myTasksCount
             )
         }
     ) { innerPadding ->
@@ -578,146 +572,6 @@ private fun AnimalAvatarIllustration(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun AnimapBottomBar(
-    selectedTab: String,
-    myTasksBadge: Int,
-    onTabClick: (String) -> Unit,
-    onReportClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(CardSurface)
-            .navigationBarsPadding()
-    ) {
-        HorizontalDivider(color = CardBorder, thickness = 1.dp)
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(72.dp)
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BottomNavItem(
-                label = "Home",
-                icon = Icons.Outlined.Home,
-                isSelected = selectedTab == "Home",
-                onClick = { onTabClick("Home") }
-            )
-            BottomNavItem(
-                label = "Map",
-                icon = Icons.Outlined.Map,
-                isSelected = selectedTab == "Map",
-                onClick = { onTabClick("Map") }
-            )
-
-            // Center Elevated Report Button (circular hover & ripple only)
-            val reportInteractionSource = remember { MutableInteractionSource() }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .wrapContentHeight(unbounded = true)
-                    .offset(y = (-10).dp)
-                    .clickable(
-                        interactionSource = reportInteractionSource,
-                        indication = null,
-                        onClick = onReportClick
-                    )
-                    .padding(horizontal = 8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(PrimaryOrange)
-                        .indication(reportInteractionSource, LocalIndication.current),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Report",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Report",
-                    color = TextPrimary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-            }
-
-            BottomNavItem(
-                label = "My Tasks",
-                icon = Icons.Outlined.CheckBox,
-                isSelected = selectedTab == "My Tasks",
-                badgeCount = myTasksBadge,
-                onClick = { onTabClick("My Tasks") }
-            )
-            BottomNavItem(
-                label = "Profile",
-                icon = Icons.Outlined.PersonOutline,
-                isSelected = selectedTab == "Profile",
-                onClick = { onTabClick("Profile") }
-            )
-        }
-    }
-}
-
-@Composable
-private fun BottomNavItem(
-    label: String,
-    icon: ImageVector,
-    isSelected: Boolean,
-    badgeCount: Int = 0,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isSelected) SoftOrangePill else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        BadgedBox(
-            badge = {
-                if (badgeCount > 0) {
-                    Badge(
-                        containerColor = PrimaryOrange,
-                        contentColor = Color.White
-                    ) {
-                        Text(text = badgeCount.toString(), fontSize = 9.sp)
-                    }
-                }
-            }
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (isSelected) TextPrimary else TextSecondary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = label,
-            color = if (isSelected) TextPrimary else TextSecondary,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1
-        )
     }
 }
 
