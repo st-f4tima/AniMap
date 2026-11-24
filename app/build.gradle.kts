@@ -34,8 +34,24 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "MAPTILER_KEY", "\"${props.getProperty("MAPTILER_KEY", "")}\"")
-        buildConfigField("String", "CONTACT_EMAIL", "\"${props.getProperty("CONTACT_EMAIL", "")}\"")
+        buildConfigField(
+            "String",
+            "MAPTILER_KEY",
+            "\"${props.getProperty("MAPTILER_KEY", "")}\"")
+        buildConfigField(
+            "String",
+            "CONTACT_EMAIL",
+            "\"${props.getProperty("CONTACT_EMAIL", "")}\"")
+        buildConfigField(
+            "String",
+            "SUPABASE_URL",
+            "\"${props.getProperty("SUPABASE_URL", "")}\""
+        )
+        buildConfigField(
+            "String",
+            "SUPABASE_ANON_KEY",
+            "\"${props.getProperty("SUPABASE_ANON_KEY", "")}\""
+        )
 
     }
 
@@ -107,4 +123,11 @@ dependencies {
 
     // OpenStreetMaps
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+
+    // Supabase Storage + Ktor
+    implementation("io.github.jan-tennert.supabase:storage-kt:3.1.1")
+    implementation("io.ktor:ktor-client-android:3.0.3")
+
+    // Offline background sync
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 }
