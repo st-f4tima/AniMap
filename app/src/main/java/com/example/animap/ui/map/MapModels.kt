@@ -39,8 +39,9 @@ data class MapReport(
     val position: GeoPoint,
     val status: String,
     val createdAtMillis: Long,
+    val photoUrl: String? = null,
+    val animal: String = "dog",
 )
-
 // ---------- Clustering (simple grid, no extra library) ----------
 
 sealed interface MapNode {

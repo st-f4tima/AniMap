@@ -80,6 +80,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.animap.BuildConfig
 import com.example.animap.ui.components.AniMapBottomBar
 import com.example.animap.ui.components.BottomBarHeight
+import com.example.animap.ui.onboarding.EnsureLocationReady
 import com.example.animap.ui.theme.BrandOrange
 import com.example.animap.ui.theme.BrandSand
 import com.example.animap.ui.theme.BrandTeal
@@ -87,8 +88,10 @@ import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
@@ -110,6 +113,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import com.example.animap.ui.home.ReportThumbnail
 
 /**
  * MapTiler key, read from local.properties (MAPTILER_KEY=...) via BuildConfig.
@@ -136,7 +140,7 @@ fun MapScreen(
     val scope = rememberCoroutineScope()
     val fused = remember { LocationServices.getFusedLocationProviderClient(context) }
 
-    // ---------- Location permission + position ----------
+    // ---------- Location permission + high-accuracy position ----------
     var permissionGranted by remember { mutableStateOf(context.hasLocationPermission()) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -149,27 +153,39 @@ fun MapScreen(
     }
 
     val refreshLocation: suspend () -> Unit = {
-        if (permissionGranted) {
+        if (context.hasLocationPermission()) {
+            permissionGranted = true
             try {
-                val loc = fused
-                    .getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
-                    .await()
-                if (loc != null) vm.onLocation(GeoPoint(loc.latitude, loc.longitude))
+                val loc = withTimeoutOrNull(6_000) {
+                    val cts = CancellationTokenSource()
+                    fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token).await()
+                } ?: fused.lastLocation.await()
+
+                if (loc != null) {
+                    vm.onLocation(GeoPoint(loc.latitude, loc.longitude))
+                }
             } catch (_: SecurityException) {
                 // permission revoked mid-flight; keep the last known center
             }
         }
     }
 
-    LaunchedEffect(Unit) { if (!permissionGranted) requestPermission() }
-    LaunchedEffect(permissionGranted) { refreshLocation() }
+    EnsureLocationReady(
+        onLocationReady = {
+            scope.launch { refreshLocation() }
+        }
+    )
+
+    LaunchedEffect(permissionGranted) {
+        if (permissionGranted) refreshLocation()
+    }
 
     // ---------- OpenStreetMap view ----------
     val navHeight = BottomBarHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navHeightPx = with(density) { navHeight.roundToPx() }
     val fitPaddingPx = with(density) { 28.dp.roundToPx() }
 
-    var zoomRaw by remember { mutableDoubleStateOf(14.0) }
+    var zoomRaw by remember { mutableDoubleStateOf(14.5) }
     val zoomStep by remember { derivedStateOf { (zoomRaw * 2).roundToInt() } } // half-zoom steps
 
     val mapView = remember {
@@ -181,7 +197,7 @@ fun MapScreen(
             minZoomLevel = 3.0
             maxZoomLevel = 19.0
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            controller.setZoom(14.0)
+            controller.setZoom(14.5)
             controller.setCenter(state.center)
             // Required OpenStreetMap attribution, kept above the bottom bar
             overlays.add(
@@ -318,7 +334,7 @@ fun MapScreen(
                     icon = Icons.Outlined.MyLocation,
                     description = "Center on my location",
                     onClick = {
-                        if (permissionGranted) {
+                        if (context.hasLocationPermission()) {
                             scope.launch {
                                 refreshLocation()
                                 fitRadius()
@@ -666,7 +682,14 @@ private fun ReportPreviewSheet(
         modifier = Modifier.fillMaxWidth(),
     ) {
         // Extra bottom padding keeps the buttons clear of the raised Report button.
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 40.dp)) {
+        Column(
+            Modifier.padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 10.dp,
+                bottom = 40.dp
+            )
+        ) {
             Box(
                 Modifier
                     .align(Alignment.CenterHorizontally)
@@ -674,20 +697,19 @@ private fun ReportPreviewSheet(
                     .height(4.dp)
                     .background(BrandSand, CircleShape)
             )
+
             Spacer(Modifier.height(16.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Placeholder thumbnail. Swap for the report photo (e.g. Coil AsyncImage) later.
-                Box(
-                    Modifier
-                        .size(76.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(report.kind.color().copy(alpha = 0.25f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.Pets, contentDescription = null, tint = InkBrown, modifier = Modifier.size(34.dp))
-                }
+                ReportThumbnail(
+                    photoUrl = report.photoUrl,
+                    animal = report.animal,
+                    isInjured = report.kind == PinKind.CRITICAL,
+                    modifier = Modifier.size(76.dp)
+                )
+
                 Spacer(Modifier.width(14.dp))
+
                 Column {
                     Text(
                         report.title,
@@ -695,12 +717,16 @@ private fun ReportPreviewSheet(
                         fontWeight = FontWeight.Bold,
                         color = InkBrown,
                     )
+
                     Spacer(Modifier.height(8.dp))
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         KindChip(report.kind)
                         StatusChip(report.status)
                     }
+
                     Spacer(Modifier.height(6.dp))
+
                     Text(
                         "${formatKm(distanceKm)} · ${timeAgo(report.createdAtMillis)}",
                         style = MaterialTheme.typography.bodySmall,
@@ -717,7 +743,9 @@ private fun ReportPreviewSheet(
                     onClick = onViewDetails,
                     modifier = Modifier.weight(1f),
                 )
+
                 Spacer(Modifier.width(12.dp))
+
                 Surface(
                     onClick = onDirections,
                     shape = CircleShape,
@@ -725,7 +753,11 @@ private fun ReportPreviewSheet(
                     modifier = Modifier.size(56.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.NearMe, contentDescription = "Directions", tint = InkBrown)
+                        Icon(
+                            Icons.Outlined.NearMe,
+                            contentDescription = "Directions",
+                            tint = InkBrown
+                        )
                     }
                 }
             }

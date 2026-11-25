@@ -73,7 +73,14 @@ internal fun LocationStep(
     }
     LaunchedEffect(Unit) {
         if (!hasPermission) {
-            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        } else if (state.device == null) {
+            onPermissionResult()
         }
     }
 
@@ -252,10 +259,10 @@ private fun GpsChip(gps: GpsStatus) {
     val c = MaterialTheme.colorScheme
     val (container, content, text) = when (gps) {
         GpsStatus.Searching -> Triple(c.tertiaryContainer, c.onTertiaryContainer, "Finding your location…")
-        is GpsStatus.Locked -> Triple(GreenTint, GreenText, "GPS locked · ±${gps.meters} m")
+        is GpsStatus.Locked -> Triple(GreenTint, GreenText, "Exact spot found · within ${gps.meters} m")
         is GpsStatus.Approx -> Triple(
             c.tertiaryContainer, c.onTertiaryContainer,
-            if (gps.meters != null) "Approximate · ±${gps.meters} m. Drag to fine-tune" else "Approximate. Drag to fine-tune",
+            if (gps.meters != null) "Close by (within ${gps.meters} m) · drag to adjust" else "Approximate spot · drag to adjust",
         )
         GpsStatus.Unavailable -> Triple(c.errorContainer, c.onErrorContainer, "No location yet. Drag the map to the spot")
     }

@@ -10,28 +10,44 @@ import android.location.LocationManager
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
 
-/** Plain LocationManager, so it works offline and gives us the accuracy in metres. */
 class LocationHelper(context: Context) {
     private val app = context.applicationContext
+    private val fusedClient = LocationServices.getFusedLocationProviderClient(app)
 
     fun hasPermission(): Boolean = hasLocationPermission(app)
 
     @SuppressLint("MissingPermission")
     suspend fun currentFix(): Location? {
         if (!hasPermission()) return null
+
+        // 1. Try FusedLocationProvider first (fast indoor Wi-Fi + GPS lock)
+        val fused = withTimeoutOrNull(6_000) {
+            runCatching {
+                val cts = CancellationTokenSource()
+                fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token).await()
+            }.getOrNull()
+        } ?: runCatching { fusedClient.lastLocation.await() }.getOrNull()
+
+        if (fused != null) return fused
+
+        // 2. Fallback to raw LocationManager if Play Services is unavailable
         val lm = app.getSystemService(LocationManager::class.java) ?: return null
         fun enabled(p: String) = runCatching { lm.isProviderEnabled(p) }.getOrDefault(false)
 
         var best: Location? = null
-        if (enabled(LocationManager.GPS_PROVIDER)) best = fix(lm, LocationManager.GPS_PROVIDER, 10_000)
-        if (best == null && enabled(LocationManager.NETWORK_PROVIDER)) best = fix(lm, LocationManager.NETWORK_PROVIDER, 5_000)
+        if (enabled(LocationManager.GPS_PROVIDER)) best = fix(lm, LocationManager.GPS_PROVIDER, 5_000)
+        if (best == null && enabled(LocationManager.NETWORK_PROVIDER)) best = fix(lm, LocationManager.NETWORK_PROVIDER, 4_000)
         return best ?: lastKnown(lm)
     }
 

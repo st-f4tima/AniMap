@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val allReports: List<Report> = emptyList(),
     val filteredReports: List<Report> = emptyList(),
-    val selectedFilter: ReportFilter = ReportFilter.ALL,
+    val activeFilters: Set<ReportFilter> = emptySet(), // empty = ALL
     val isOffline: Boolean = false,
     val isRefreshing: Boolean = false,
     val pendingSyncCount: Int = 0,
@@ -31,10 +31,14 @@ data class HomeUiState(
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
+    companion object {
+        private const val MAX_RADIUS_KM = 2.0
+    }
+
     private val repository = ReportRepository(application)
     private val currentUid = FirebaseAuth.getInstance().currentUser?.uid ?: "demo_user"
 
-    private val _selectedFilter = MutableStateFlow(ReportFilter.ALL)
+    private val _activeFilters = MutableStateFlow<Set<ReportFilter>>(emptySet())
     private val _isOffline = MutableStateFlow(!checkIsOnline(application))
     private val _isRefreshing = MutableStateFlow(false)
     private val _userCoords = MutableStateFlow<Pair<Double, Double>?>(null)
@@ -42,12 +46,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeReports(),
-        _selectedFilter,
+        _activeFilters,
         _isOffline,
         _isRefreshing,
         _userCoords
-    ) { rawReports, filter, offline, refreshing, coords ->
-        // Fallback to seed coordinates (Lucena area) if emulator GPS isn't mocked yet
+    ) { rawReports, filters, offline, refreshing, coords ->
         val (uLat, uLng) = coords ?: (13.9498 to 121.6290)
 
         val enriched = rawReports.map { report ->
@@ -57,25 +60,40 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             report.copy(distanceKm = dist)
         }
 
-        // Keep reports within 2 km (or pending local reports)
-        val nearbyRadiusReports = enriched.filter {
-            it.isPendingSync || (it.distanceKm ?: 0.0) <= 2.0
-        }
+        val withinRadius = enriched
+            .filter { report ->
+                report.isPendingSync ||
+                        (report.distanceKm != null && report.distanceKm <= MAX_RADIUS_KM)
+            }
+            .sortedWith(
+                compareByDescending<Report> { it.isPendingSync }
+                    .thenByDescending { it.severityLabel == "Critical" }
+                    .thenBy { it.distanceKm ?: Double.MAX_VALUE }
+            )
 
-        val filtered = when (filter) {
-            ReportFilter.ALL -> nearbyRadiusReports
-            ReportFilter.CRITICAL -> nearbyRadiusReports.filter { it.severityLabel == "Critical" }
-            ReportFilter.NEARBY -> nearbyRadiusReports.filter { (it.distanceKm ?: 99.0) <= 0.8 }
-            ReportFilter.UNCLAIMED -> nearbyRadiusReports.filter { it.statusLabel == "Unclaimed" }
+        val filtered = if (filters.isEmpty()) {
+            withinRadius
+        } else {
+            withinRadius.filter { report ->
+                filters.all { filter ->
+                    when (filter) {
+                        ReportFilter.ALL -> true
+                        ReportFilter.CRITICAL -> report.severityLabel == "Critical"
+                        ReportFilter.UNCLAIMED -> report.statusLabel == "Unclaimed"
+                        ReportFilter.UNDER_1KM -> (report.distanceKm ?: 99.0) <= 1.0
+                        ReportFilter.YOURS -> report.reporterId == currentUid
+                    }
+                }
+            }
         }
 
         HomeUiState(
-            allReports = nearbyRadiusReports,
+            allReports = withinRadius,
             filteredReports = filtered,
-            selectedFilter = filter,
+            activeFilters = filters,
             isOffline = offline,
             isRefreshing = refreshing,
-            pendingSyncCount = nearbyRadiusReports.count { it.isPendingSync },
+            pendingSyncCount = withinRadius.count { it.isPendingSync },
             currentUserId = currentUid,
             lastUpdatedLabel = _lastUpdatedLabel.value
         )
@@ -90,31 +108,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         refreshLocation()
     }
 
-    fun selectFilter(filter: ReportFilter) {
-        _selectedFilter.value = filter
+    fun toggleFilter(filter: ReportFilter) {
+        if (filter == ReportFilter.ALL) {
+            _activeFilters.value = emptySet()
+            return
+        }
+        _activeFilters.update { current ->
+            if (filter in current) current - filter else current + filter
+        }
     }
 
     fun refresh() {
         viewModelScope.launch {
             _isRefreshing.value = true
             refreshLocation()
-            delay(600) // Smooth pull-to-refresh feedback
+            delay(600)
             _lastUpdatedLabel.value = "Updated just now"
             _isRefreshing.value = false
         }
     }
 
     fun syncNow() {
-        viewModelScope.launch {
-            _isRefreshing.value = true
-            try {
-                repository.syncPendingWrites()
-            } catch (_: Exception) {
-                // Will auto-retry once connection stabilizes
-            } finally {
-                _isRefreshing.value = false
-            }
-        }
+        repository.syncPendingWrites()
     }
 
     private fun refreshLocation() {
