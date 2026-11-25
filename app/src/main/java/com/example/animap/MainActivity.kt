@@ -31,6 +31,7 @@ import com.example.animap.ui.profile.ProfileScreen
 import com.example.animap.ui.profile.ProfileUiState
 import com.example.animap.ui.profile.UserRole
 import com.example.animap.ui.report.flow.ReportFlowScreen
+import com.example.animap.ui.tasks.MyTasksScreen
 import com.example.animap.ui.theme.AniMapTheme
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -280,6 +281,61 @@ class MainActivity : ComponentActivity() {
                         } else {
                             LaunchedEffect(Unit) { screen = "home" }
                         }
+                    }
+
+                    "tasks" -> {
+                        val uid = homeState.currentUserId.ifBlank {
+                            firebaseAuth.currentUser?.uid.orEmpty()
+                        }
+
+                        MyTasksScreen(
+                            allReports = homeState.allReports,
+                            currentUserId = uid,
+                            onSelectReport = { report ->
+                                selectedReport = report
+                                screen = "report_detail"
+                            },
+                            onQuickUpdateStatus = { report, action ->
+                                if (report.id.isNotBlank()) {
+                                    firestore.collection("reports")
+                                        .document(report.id)
+                                        .update("status", action.name)
+                                        .addOnSuccessListener { homeVm.refresh() }
+                                }
+                            },
+                            onReleaseTask = { report ->
+                                if (report.id.isNotBlank()) {
+                                    firestore.collection("reports")
+                                        .document(report.id)
+                                        .update(
+                                            mapOf(
+                                                "claimedBy" to null,
+                                                "status" to "REPORTED"
+                                            )
+                                        )
+                                        .addOnSuccessListener { homeVm.refresh() }
+                                }
+                            },
+                            onNavigateToLocation = { report ->
+                                val uri = Uri.parse("google.navigation:q=${report.lat},${report.lng}")
+                                val mapIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                                    setPackage("com.google.android.apps.maps")
+                                }
+                                if (mapIntent.resolveActivity(packageManager) != null) {
+                                    startActivity(mapIntent)
+                                } else {
+                                    startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://maps.google.com/?q=${report.lat},${report.lng}")
+                                        )
+                                    )
+                                }
+                            },
+                            onExploreNearby = { screen = "home" },
+                            onOpenReportForm = { screen = "report" },
+                            onNavigateTab = ::goToTab
+                        )
                     }
 
                     "profile" -> {
