@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.animap.data.model.Report
+import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.home.ReportThumbnail
 import com.example.animap.ui.theme.*
 import com.google.firebase.Timestamp
@@ -142,7 +143,6 @@ fun ReportDetailScreen(
                 )
 
                 when {
-                    // Claimed by another volunteer
                     isClaimedByOther -> {
                         val volunteerLabel = claimedByName ?: "A volunteer"
                         VolunteerAssignedBanner(volunteerName = volunteerLabel)
@@ -154,7 +154,6 @@ fun ReportDetailScreen(
                         )
                     }
 
-                    // Unclaimed report (either yours or someone else's)
                     isUnclaimed -> {
                         ConditionDetailsCard(
                             animal = report.animal,
@@ -174,7 +173,6 @@ fun ReportDetailScreen(
                         )
                     }
 
-                    // Claimed by you (another user's report)
                     isClaimedByYou -> {
                         LocationPreviewCard(
                             isUnlocked = true,
@@ -329,7 +327,7 @@ private fun StatusAndTitleHeader(
                 isClaimedByYou -> {
                     Surface(color = BrandTeal, shape = RoundedCornerShape(8.dp)) {
                         Text(
-                            text = "Claimed · you",
+                            text = "In progress · you",
                             style = MaterialTheme.typography.labelMedium,
                             color = InkBrown,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -339,7 +337,7 @@ private fun StatusAndTitleHeader(
                 isClaimedByOther -> {
                     Surface(color = BrandTeal, shape = RoundedCornerShape(8.dp)) {
                         Text(
-                            text = "Claimed",
+                            text = "In progress",
                             style = MaterialTheme.typography.labelMedium,
                             color = InkBrown,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -478,13 +476,13 @@ private fun VolunteerAssignedBanner(volunteerName: String) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "$volunteerName claimed this report",
+                    text = "$volunteerName is helping with this report",
                     style = MaterialTheme.typography.titleSmall,
                     color = Color(0xFF176661)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "This volunteer is handling the case. We'll notify you as updates happen.",
+                    text = "We'll notify you as progress updates happen.",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = InkBrown
@@ -713,29 +711,15 @@ private fun LocationPreviewCard(
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
-                    Surface(
+                    AniMapButton(
+                        text = "Navigate",
                         onClick = onNavigate,
-                        shape = CircleShape,
-                        color = BrandSand.copy(alpha = 0.7f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.NearMe,
-                                contentDescription = null,
-                                tint = InkBrown,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Navigate",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = InkBrown
-                            )
-                        }
-                    }
+                        containerColor = BrandSand,
+                        leadingIcon = Icons.Rounded.NearMe,
+                        height = 40.dp,
+                        lipDepth = 3.dp,
+                        modifier = Modifier.width(128.dp)
+                    )
                 }
             } else {
                 Row(
@@ -962,80 +946,39 @@ private fun DetailBottomBar(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             when {
-                // You claimed someone else's report
                 isClaimedByYou -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedButton(
+                        AniMapButton(
+                            text = "Release",
                             onClick = onReleaseTask,
-                            shape = CircleShape,
-                            border = BorderStroke(1.5.dp, Color(0xFFA92B2B)),
-                            modifier = Modifier
-                                .weight(0.38f)
-                                .height(50.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null,
-                                tint = Color(0xFFA92B2B),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Release",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color(0xFFA92B2B)
-                            )
-                        }
+                            containerColor = Cream,
+                            shadowColor = Color(0xFFA92B2B),
+                            contentColor = Color(0xFFA92B2B),
+                            borderColor = Color(0xFFA92B2B),
+                            leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
+                            modifier = Modifier.weight(0.40f)
+                        )
 
-                        Button(
+                        AniMapButton(
+                            text = "Update status",
                             onClick = onUpdateStatus,
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BrandTeal,
-                                contentColor = InkBrown
-                            ),
-                            modifier = Modifier
-                                .weight(0.62f)
-                                .height(50.dp)
-                        ) {
-                            Text(
-                                text = "Update status",
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                        }
+                            containerColor = BrandTeal,
+                            modifier = Modifier.weight(0.60f)
+                        )
                     }
                 }
 
-                // Claimed by another volunteer
                 isClaimedByOther -> {
-                    Surface(
-                        color = SurfaceHigh,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = InkBrownSoft,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Already claimed by $claimedByName",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = InkBrownSoft
-                            )
-                        }
-                    }
+                    AniMapButton(
+                        text = "Already claimed by $claimedByName",
+                        onClick = {},
+                        enabled = false,
+                        leadingIcon = Icons.Outlined.CheckCircle,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Claiming is disabled once a volunteer takes the task.",
@@ -1045,33 +988,14 @@ private fun DetailBottomBar(
                     )
                 }
 
-                // Your own unclaimed report (grayed out, cannot self-claim)
                 isOwnReport -> {
-                    Surface(
-                        color = SurfaceHigh,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Schedule,
-                                contentDescription = null,
-                                tint = InkBrownSoft,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Your report · awaiting volunteer",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = InkBrownSoft
-                            )
-                        }
-                    }
+                    AniMapButton(
+                        text = "Your report · awaiting volunteer",
+                        onClick = {},
+                        enabled = false,
+                        leadingIcon = Icons.Outlined.Schedule,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "You cannot claim a report that you submitted.",
@@ -1081,31 +1005,14 @@ private fun DetailBottomBar(
                     )
                 }
 
-                // Unclaimed report by someone else -> Claimable!
                 else -> {
-                    Button(
+                    AniMapButton(
+                        text = "Claim this task",
                         onClick = onClaimTask,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = BrandTeal,
-                            contentColor = InkBrown
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FavoriteBorder,
-                            contentDescription = null,
-                            tint = InkBrown,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Claim this task",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
+                        containerColor = BrandOrange,
+                        leadingIcon = Icons.Rounded.FavoriteBorder,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "You can release it anytime if you can't make it.",
@@ -1135,6 +1042,7 @@ private fun buildTimelineFromReport(
         listOf(
             TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
             TimelineStep("Claimed", "Waiting for a volunteer to claim", isCompleted = false, isCurrent = true),
+            TimelineStep("In progress", "Not yet", isCompleted = false, isCurrent = false),
             TimelineStep("Fed / Treated / Rescued", "Not yet", isCompleted = false, isCurrent = false),
             TimelineStep("Resolved", "Not yet", isCompleted = false, isCurrent = false)
         )
@@ -1143,10 +1051,16 @@ private fun buildTimelineFromReport(
             TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
             TimelineStep("Claimed", "Claimed by $volunteerName", isCompleted = true, isCurrent = false),
             TimelineStep(
+                title = "In progress",
+                subtitle = if (isActionDone) "Completed" else "Volunteer is helping",
+                isCompleted = isActionDone,
+                isCurrent = !isActionDone
+            ),
+            TimelineStep(
                 title = "Fed / Treated / Rescued",
-                subtitle = if (isActionDone) report.statusLabel else "In progress · awaiting action",
+                subtitle = if (isActionDone) report.statusLabel else "Not yet",
                 isCompleted = isResolved,
-                isCurrent = !isResolved
+                isCurrent = isActionDone && !isResolved
             ),
             TimelineStep(
                 title = "Resolved",

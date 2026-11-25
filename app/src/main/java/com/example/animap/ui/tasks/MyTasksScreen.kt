@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.animap.data.model.Report
 import com.example.animap.ui.components.AniMapBottomBar
+import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.detail.ResolutionAction
 import com.example.animap.ui.home.ReportThumbnail
 import com.example.animap.ui.theme.*
@@ -57,7 +58,6 @@ fun MyTasksScreen(
     var selectedTab by remember { mutableStateOf(TaskTab.ACTIVE) }
     var reportToUpdate by remember { mutableStateOf<Report?>(null) }
 
-    // Partition reports from your live feed
     val activeClaimedTasks = remember(allReports, currentUserId) {
         allReports.filter { report ->
             report.claimedById == currentUserId &&
@@ -84,7 +84,6 @@ fun MyTasksScreen(
         TaskTab.MY_REPORTS -> submittedReports
     }
 
-    // Quick status dialog when tapping "Complete" on an active task card
     reportToUpdate?.let { targetReport ->
         QuickCompleteDialog(
             report = targetReport,
@@ -120,7 +119,6 @@ fun MyTasksScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Screen Header
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -140,7 +138,6 @@ fun MyTasksScreen(
                 }
             }
 
-            // 2. Segmented Tab Switcher (Active / Completed / My Reports)
             item {
                 TasksTabBar(
                     selectedTab = selectedTab,
@@ -151,7 +148,6 @@ fun MyTasksScreen(
                 )
             }
 
-            // 3. Task Cards or Empty State
             if (displayedList.isEmpty()) {
                 item {
                     EmptyTasksState(
@@ -278,7 +274,6 @@ private fun ActiveTaskCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top Row: Thumbnail + Title + Badges
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -340,7 +335,6 @@ private fun ActiveTaskCard(
                 }
             }
 
-            // Unlocked Location Strip
             Surface(
                 color = SuccessContainer.copy(alpha = 0.65f),
                 shape = RoundedCornerShape(12.dp),
@@ -371,85 +365,44 @@ private fun ActiveTaskCard(
                         )
                     }
 
-                    Surface(
+                    AniMapButton(
+                        text = "Navigate",
                         onClick = onNavigateClick,
-                        shape = CircleShape,
-                        color = BrandSand
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.NearMe,
-                                contentDescription = null,
-                                tint = InkBrown,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Navigate",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = InkBrown
-                            )
-                        }
-                    }
+                        containerColor = BrandSand,
+                        leadingIcon = Icons.Rounded.NearMe,
+                        height = 34.dp,
+                        lipDepth = 3.dp,
+                        modifier = Modifier.width(116.dp)
+                    )
                 }
             }
 
-            // Quick Action Buttons (Release / Update Status)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                AniMapButton(
+                    text = "Release",
                     onClick = onReleaseClick,
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, Color(0xFFA92B2B)),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .weight(0.36f)
-                        .height(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        tint = Color(0xFFA92B2B),
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Release",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFA92B2B)
-                    )
-                }
+                    containerColor = Cream,
+                    shadowColor = Color(0xFFA92B2B),
+                    contentColor = Color(0xFFA92B2B),
+                    borderColor = Color(0xFFA92B2B),
+                    leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
+                    height = 40.dp,
+                    lipDepth = 3.dp,
+                    modifier = Modifier.weight(0.38f)
+                )
 
-                Button(
+                AniMapButton(
+                    text = "Log outcome",
                     onClick = onCompleteClick,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = BrandTeal,
-                        contentColor = InkBrown
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .weight(0.64f)
-                        .height(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = InkBrown,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Log outcome",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
+                    containerColor = BrandOrange,
+                    leadingIcon = Icons.Rounded.CheckCircle,
+                    height = 40.dp,
+                    lipDepth = 3.dp,
+                    modifier = Modifier.weight(0.62f)
+                )
             }
         }
     }
@@ -679,19 +632,13 @@ private fun EmptyTasksState(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Button(
+            AniMapButton(
+                text = if (tab == TaskTab.MY_REPORTS) "Report an animal" else "Browse nearby reports",
                 onClick = if (tab == TaskTab.MY_REPORTS) onCreateReport else onExploreNearby,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = BrandOrange,
-                    contentColor = Color.White
-                )
-            ) {
-                Text(
-                    text = if (tab == TaskTab.MY_REPORTS) "Report an animal" else "Browse nearby reports",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+                containerColor = BrandOrange,
+                height = 46.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -752,16 +699,14 @@ private fun QuickCompleteDialog(
             }
         },
         confirmButton = {
-            Button(
+            AniMapButton(
+                text = "Save status",
                 onClick = { onConfirm(selected) },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = BrandTeal,
-                    contentColor = InkBrown
-                )
-            ) {
-                Text("Save status", style = MaterialTheme.typography.labelLarge)
-            }
+                containerColor = BrandTeal,
+                height = 40.dp,
+                lipDepth = 3.dp,
+                modifier = Modifier.width(126.dp)
+            )
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
