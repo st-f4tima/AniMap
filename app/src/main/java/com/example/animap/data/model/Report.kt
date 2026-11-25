@@ -9,37 +9,32 @@ data class Report(
     @DocumentId val id: String = "",
     val animal: String = "CAT",
     @ServerTimestamp val createdAt: Timestamp? = null,
-    val lat: Double = 0.0,
-    val lng: Double = 0.0,
-    val reporterId: String = "",
-    val status: String = "WAITING",
+    @get:PropertyName("approxLat") @set:PropertyName("approxLat") var lat: Double = 0.0,
+    @get:PropertyName("approxLng") @set:PropertyName("approxLng") var lng: Double = 0.0,
+    @get:PropertyName("reporterUid") @set:PropertyName("reporterUid") var reporterId: String = "",
+    val status: String = "REPORTED",
     val title: String = "",
     val type: String = "STRAY",
-
-    // --- Step 1: Supabase Storage Photo ---
     val photoUrl: String? = null,
-    val photoStoragePath: String? = null,
-
-    // --- Step 2: Exact Location & Address Label ---
-    val exactLat: Double = 0.0,
-    val exactLng: Double = 0.0,
-    val locationLabel: String = "",
-    val gpsAccuracyMeters: Float? = null,
-
-    // --- Step 3: Condition, Observations & Severity ---
-    val condition: String = "",          // "Injured", "Healthy", "Missing"
-    val observations: List<String> = emptyList(), // e.g., ["Bleeding", "Can't move"]
-    val severity: String = "",           // "Critical", "High", "Moderate", "Low"
-
-    // --- Step 4: Review Details & Claiming ---
+    val condition: String = "",
+    @get:PropertyName("factors") @set:PropertyName("factors") var observations: List<String> = emptyList(),
+    val severity: String = "",
+    val severityRank: Long = 0L,
     val description: String = "",
     val reporterFirstName: String? = null,
-    val claimedById: String? = null,
-
-    // Local UI-computed fields (ignored by Firestore serialization)
+    @get:PropertyName("claimedBy") @set:PropertyName("claimedBy") var claimedById: String? = null,
+    val shareFirstName: Boolean = false,
+    val submittedAt: Timestamp? = null,
     @get:PropertyName("ignore_pending") val isPendingSync: Boolean = false,
     @get:PropertyName("ignore_distance") val distanceKm: Double? = null
 ) {
+    val displayTitle: String
+        get() = title.ifBlank {
+            val cond = condition.lowercase().replaceFirstChar { it.uppercase() }
+            val anim = animal.lowercase().replaceFirstChar { it.uppercase() }
+            listOf(cond, anim).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Animal report" }
+        }
+
     val severityLabel: String
         get() = when {
             severity.isNotBlank() -> severity.lowercase().replaceFirstChar { it.uppercase() }
@@ -52,16 +47,17 @@ data class Report(
     val statusLabel: String
         get() = when {
             isPendingSync -> "Pending sync"
-            status.equals("WAITING", ignoreCase = true) ||
+            status.equals("REPORTED", ignoreCase = true) ||
+                    status.equals("WAITING", ignoreCase = true) ||
                     status.equals("UNCLAIMED", ignoreCase = true) -> "Unclaimed"
             status.equals("OPEN", ignoreCase = true) -> "Open"
             else -> status.lowercase().replaceFirstChar { it.uppercase() }
         }
 }
-
 enum class ReportFilter(val label: String) {
     ALL("All"),
     CRITICAL("Critical"),
-    NEARBY("Nearby"),
-    UNCLAIMED("Unclaimed")
+    UNCLAIMED("Unclaimed"),
+    UNDER_1KM("< 1 km"),
+    YOURS("Yours")
 }

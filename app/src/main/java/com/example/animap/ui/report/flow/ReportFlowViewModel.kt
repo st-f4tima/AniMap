@@ -1,7 +1,6 @@
 package com.example.animap.ui.report.flow
 
 import android.app.Application
-import android.location.LocationManager
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -74,7 +73,7 @@ data class ReportFlowState(
     val hasLocation get() = device != null || pinMoved
     val hasUnsavedInput get() = photo != null || pinMoved || factors.isNotEmpty() || description.isNotBlank() || addressEdited
 
-    companion object { val DEFAULT_PIN = GeoPoint(14.5995, 120.9842) }
+    companion object { val DEFAULT_PIN = GeoPoint(13.9414, 121.6234) }
 }
 
 class ReportFlowViewModel(app: Application) : AndroidViewModel(app) {
@@ -105,9 +104,11 @@ class ReportFlowViewModel(app: Application) : AndroidViewModel(app) {
             }
             val point = GeoPoint(loc.latitude, loc.longitude)
             val meters = if (loc.hasAccuracy()) loc.accuracy.roundToInt() else null
-            val status = if (loc.provider == LocationManager.GPS_PROVIDER && meters != null && meters <= 50) {
+            val status = if (meters != null && meters <= 100) {
                 GpsStatus.Locked(meters)
-            } else GpsStatus.Approx(meters)
+            } else {
+                GpsStatus.Approx(meters)
+            }
             _state.update { s ->
                 s.copy(
                     device = point,

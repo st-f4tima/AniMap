@@ -1,7 +1,10 @@
 package com.example.animap.ui.home
 
+import android.graphics.BitmapFactory
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +23,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,7 +31,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,7 +43,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.animap.data.model.Report
 import com.example.animap.data.model.ReportFilter
 import com.example.animap.ui.components.AniMapBottomBar
+import com.example.animap.ui.onboarding.EnsureLocationReady
 import com.google.firebase.Timestamp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -63,6 +75,10 @@ fun HomeScreen(
     onNavigateTab: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+
+    EnsureLocationReady(
+        onLocationReady = { viewModel.refresh() }
+    )
 
     Scaffold(
         containerColor = CreamBg,
@@ -115,6 +131,7 @@ fun HomeScreen(
                 // Header
                 item {
                     HomeHeader(
+                        reportCount = state.allReports.size,
                         isRefreshing = state.isRefreshing,
                         lastUpdatedLabel = state.lastUpdatedLabel,
                         hasUnreadNotifications = state.unreadNotifications > 0,
@@ -136,26 +153,42 @@ fun HomeScreen(
                 // Filter Chips Row
                 item {
                     FilterChipsRow(
-                        allReports = state.allReports,
-                        selectedFilter = state.selectedFilter,
-                        onSelectFilter = { viewModel.selectFilter(it) }
+                        activeFilters = state.activeFilters,
+                        onToggleFilter = { viewModel.toggleFilter(it) }
                     )
                 }
 
                 // Feed Cards
                 if (state.filteredReports.isEmpty()) {
                     item {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 48.dp),
-                            contentAlignment = Alignment.Center
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "No reports match this filter within 2 km.",
+                                text = if (state.activeFilters.isNotEmpty()) {
+                                    "No reports match these filters within 2 km."
+                                } else {
+                                    "No reports within 2 km of you."
+                                },
                                 color = TextSecondary,
                                 fontSize = 14.sp
                             )
+                            if (state.activeFilters.isNotEmpty()) {
+                                Text(
+                                    text = "Reset filters",
+                                    color = PrimaryOrange,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { viewModel.toggleFilter(ReportFilter.ALL) }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 } else {
@@ -177,12 +210,15 @@ fun HomeScreen(
 
 @Composable
 private fun HomeHeader(
+    reportCount: Int,
     isRefreshing: Boolean,
     lastUpdatedLabel: String,
     hasUnreadNotifications: Boolean,
     onNotificationClick: () -> Unit,
     onRefreshClick: () -> Unit
 ) {
+    val countLabel = if (reportCount == 1) "1 report" else "$reportCount reports"
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -190,7 +226,7 @@ private fun HomeHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Within 2 km of you",
+                text = "Within 2 km · $countLabel",
                 color = TextSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
@@ -306,33 +342,28 @@ private fun PendingSyncBanner(
 
 @Composable
 private fun FilterChipsRow(
-    allReports: List<Report>,
-    selectedFilter: ReportFilter,
-    onSelectFilter: (ReportFilter) -> Unit
+    activeFilters: Set<ReportFilter>,
+    onToggleFilter: (ReportFilter) -> Unit
 ) {
-    val counts = mapOf(
-        ReportFilter.ALL to allReports.size,
-        ReportFilter.CRITICAL to allReports.count { it.severityLabel == "Critical" },
-        ReportFilter.NEARBY to allReports.count { (it.distanceKm ?: 99.0) <= 0.8 },
-        ReportFilter.UNCLAIMED to allReports.count { it.statusLabel == "Unclaimed" }
-    )
-
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         items(ReportFilter.entries) { filter ->
-            val isSelected = filter == selectedFilter
-            val count = counts[filter] ?: 0
+            val isSelected = if (filter == ReportFilter.ALL) {
+                activeFilters.isEmpty()
+            } else {
+                filter in activeFilters
+            }
 
             Surface(
                 color = if (isSelected) PrimaryOrange else CardSurface,
                 shape = CircleShape,
                 border = if (isSelected) null else BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.clickable { onSelectFilter(filter) }
+                modifier = Modifier.clickable { onToggleFilter(filter) }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isSelected) {
@@ -340,14 +371,14 @@ private fun FilterChipsRow(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                     }
                     Text(
-                        text = "${filter.label} $count",
+                        text = filter.label,
                         color = if (isSelected) Color.White else TextPrimary,
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )
                 }
@@ -362,12 +393,6 @@ private fun ReportCard(
     isOwnReport: Boolean,
     onClick: () -> Unit
 ) {
-    val displayTitle = if (isOwnReport && !report.title.contains("(your report)")) {
-        "${report.title} (your report)"
-    } else {
-        report.title
-    }
-
     Surface(
         color = CardSurface,
         shape = RoundedCornerShape(18.dp),
@@ -382,7 +407,8 @@ private fun ReportCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AnimalAvatarIllustration(
+            ReportThumbnail(
+                photoUrl = report.photoUrl,
                 animal = report.animal,
                 isInjured = report.severityLabel == "Critical",
                 modifier = Modifier.size(72.dp)
@@ -392,7 +418,7 @@ private fun ReportCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = displayTitle,
+                    text = report.displayTitle,
                     color = TextPrimary,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -403,12 +429,14 @@ private fun ReportCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Status & Severity Badges
+                // Status, Severity & Ownership Badges
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val (badgeBg, badgeText) = when (report.severityLabel) {
                         "Critical" -> CriticalRed to Color.White
+                        "High" -> PrimaryOrange to Color.White
+                        "Low" -> ModerateAmber to TextPrimary
                         "Missing" -> MissingPeach to TextPrimary
-                        else -> ModerateAmber to TextPrimary
+                        else -> CardBorder to TextPrimary
                     }
 
                     Box(
@@ -441,6 +469,22 @@ private fun ReportCard(
                             fontWeight = FontWeight.Medium
                         )
                     }
+
+                    if (isOwnReport) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFFFDE6D4))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "Yours",
+                                color = Color(0xFFB4501A),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -458,6 +502,65 @@ private fun ReportCard(
                     fontSize = 11.5.sp
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun ReportThumbnail(
+    photoUrl: String?,
+    animal: String,
+    isInjured: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, photoUrl) {
+        value = if (photoUrl.isNullOrBlank() || !photoUrl.startsWith("http")) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val conn = (URL(photoUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10_000
+                        readTimeout = 10_000
+                        instanceFollowRedirects = true
+                    }
+                    try {
+                        if (conn.responseCode in 200..299) {
+                            val bytes = conn.inputStream.use { it.readBytes() }
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                        } else {
+                            Log.e("ReportThumbnail", "Supabase image HTTP ${conn.responseCode}: $photoUrl")
+                            null
+                        }
+                    } finally {
+                        conn.disconnect()
+                    }
+                }.onFailure {
+                    Log.e("ReportThumbnail", "Failed loading Supabase image: $photoUrl", it)
+                }.getOrNull()
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
+    ) {
+        val img = bitmap
+        if (img != null) {
+            Image(
+                bitmap = img,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            AnimalAvatarIllustration(
+                animal = animal,
+                isInjured = isInjured,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -513,15 +616,15 @@ private fun AnimalAvatarIllustration(
                         color = stripeBrown,
                         start = Offset(cx + w * dx, cy - h * 0.23f),
                         end = Offset(cx + w * dx, cy - h * 0.13f),
-                        strokeWidth = 3.5f
+                        strokeWidth = 1.5.dp.toPx()
                     )
                 }
 
                 // Muzzle & Eyes
                 drawCircle(creamMuzzle, radius = w * 0.11f, center = Offset(cx, cy + h * 0.07f))
-                drawCircle(TextPrimary, radius = 4.5f, center = Offset(cx - w * 0.11f, cy - h * 0.02f))
-                drawCircle(TextPrimary, radius = 4.5f, center = Offset(cx + w * 0.11f, cy - h * 0.02f))
-                drawCircle(Color(0xFFD96B6B), radius = 4f, center = Offset(cx, cy + h * 0.04f))
+                drawCircle(TextPrimary, radius = 2.5.dp.toPx(), center = Offset(cx - w * 0.11f, cy - h * 0.02f))
+                drawCircle(TextPrimary, radius = 2.5.dp.toPx(), center = Offset(cx + w * 0.11f, cy - h * 0.02f))
+                drawCircle(Color(0xFFD96B6B), radius = 2.dp.toPx(), center = Offset(cx, cy + h * 0.04f))
             } else {
                 val brownFur = Color(0xFF9C6644)
                 val earDark = Color(0xFF6F452B)
@@ -532,13 +635,13 @@ private fun AnimalAvatarIllustration(
                     color = earDark,
                     topLeft = Offset(cx - w * 0.36f, cy - h * 0.12f),
                     size = Size(w * 0.16f, h * 0.34f),
-                    cornerRadius = CornerRadius(14f, 14f)
+                    cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
                 )
                 drawRoundRect(
                     color = earDark,
                     topLeft = Offset(cx + w * 0.20f, cy - h * 0.12f),
                     size = Size(w * 0.16f, h * 0.34f),
-                    cornerRadius = CornerRadius(14f, 14f)
+                    cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
                 )
 
                 // Head
@@ -546,29 +649,31 @@ private fun AnimalAvatarIllustration(
 
                 // Muzzle & Nose
                 drawCircle(creamMuzzle, radius = w * 0.13f, center = Offset(cx, cy + h * 0.08f))
-                drawCircle(TextPrimary, radius = 4.5f, center = Offset(cx - w * 0.10f, cy - h * 0.02f))
-                drawCircle(TextPrimary, radius = 4.5f, center = Offset(cx + w * 0.10f, cy - h * 0.02f))
-                drawCircle(TextPrimary, radius = 5.5f, center = Offset(cx, cy + h * 0.04f))
+                drawCircle(TextPrimary, radius = 2.5.dp.toPx(), center = Offset(cx - w * 0.10f, cy - h * 0.02f))
+                drawCircle(TextPrimary, radius = 2.5.dp.toPx(), center = Offset(cx + w * 0.10f, cy - h * 0.02f))
+                drawCircle(TextPrimary, radius = 3.dp.toPx(), center = Offset(cx, cy + h * 0.04f))
             }
 
             // Medical First-Aid Bandage Badge if Critical/Injured
             if (isInjured) {
                 val badgeCenter = Offset(cx + w * 0.14f, cy - h * 0.22f)
+                val badgeW = w * 0.14f
+                val badgeH = w * 0.10f
                 drawRoundRect(
                     color = Color.White,
-                    topLeft = Offset(badgeCenter.x - 16f, badgeCenter.y - 11f),
-                    size = Size(32f, 22f),
-                    cornerRadius = CornerRadius(6f, 6f)
+                    topLeft = Offset(badgeCenter.x - badgeW / 2f, badgeCenter.y - badgeH / 2f),
+                    size = Size(badgeW, badgeH),
+                    cornerRadius = CornerRadius(w * 0.026f, w * 0.026f)
                 )
                 drawRect(
                     color = CriticalRed,
-                    topLeft = Offset(badgeCenter.x - 2.5f, badgeCenter.y - 7f),
-                    size = Size(5f, 14f)
+                    topLeft = Offset(badgeCenter.x - w * 0.011f, badgeCenter.y - w * 0.031f),
+                    size = Size(w * 0.022f, w * 0.062f)
                 )
                 drawRect(
                     color = CriticalRed,
-                    topLeft = Offset(badgeCenter.x - 7f, badgeCenter.y - 2.5f),
-                    size = Size(14f, 5f)
+                    topLeft = Offset(badgeCenter.x - w * 0.031f, badgeCenter.y - w * 0.011f),
+                    size = Size(w * 0.062f, w * 0.022f)
                 )
             }
         }

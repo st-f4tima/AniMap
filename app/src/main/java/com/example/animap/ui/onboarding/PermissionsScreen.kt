@@ -149,11 +149,24 @@ fun PermissionsScreen(
     var cameraBlocked by rememberSaveable { mutableStateOf(false) }
     var notificationsBlocked by rememberSaveable { mutableStateOf(false) }
 
+    val gpsResolutionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) {
+        refresh++
+    }
+
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
         refresh++
-        if (result.values.none { it }) locationBlocked = activity.deniedForGood(LOCATION_PERMISSIONS)
+        if (result.values.any { it }) {
+            promptDeviceGpsOn(
+                context = context,
+                launcher = { gpsResolutionLauncher.launch(it) }
+            )
+        } else {
+            locationBlocked = activity.deniedForGood(LOCATION_PERMISSIONS)
+        }
     }
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -175,7 +188,16 @@ fun PermissionsScreen(
         camera = PermissionUi(cameraGranted, cameraBlocked),
         notifications = PermissionUi(notificationsGranted, notificationsBlocked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU),
         onAllowLocation = {
-            if (locationBlocked) context.openAppSettings() else locationLauncher.launch(LOCATION_PERMISSIONS)
+            if (locationBlocked) {
+                context.openAppSettings()
+            } else if (locationGranted) {
+                promptDeviceGpsOn(
+                    context = context,
+                    launcher = { gpsResolutionLauncher.launch(it) }
+                )
+            } else {
+                locationLauncher.launch(LOCATION_PERMISSIONS)
+            }
         },
         onAllowCamera = {
             if (cameraBlocked) context.openAppSettings() else cameraLauncher.launch(Manifest.permission.CAMERA)
