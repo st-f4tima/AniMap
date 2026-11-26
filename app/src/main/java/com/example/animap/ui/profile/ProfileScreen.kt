@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,18 +39,18 @@ enum class UserRole(val label: String) {
 }
 
 data class ProfileUiState(
-    val fullName: String = "Ana Reyes",
-    val email: String = "ana@example.com",
-    val reportsCount: Int = 12,
-    val rescuesCount: Int = 5,
-    val activeTasksCount: Int = 2,
-    val role: UserRole = UserRole.VOLUNTEER,
+    val fullName: String = "",
+    val email: String = "",
+    val reportsCount: Int = 0,
+    val rescuesCount: Int = 0,
+    val activeTasksCount: Int = 0,
+    val role: UserRole = UserRole.REPORTER,
     val alertRadiusKm: Int = 2,
     val criticalAlertsOnly: Boolean = false,
     val updatesOnMyReports: Boolean = true,
     val approximateLocationPublic: Boolean = true,
-    val pendingSyncCount: Int = 1,
-    val lastSyncedLabel: String = "Synced 2m ago"
+    val pendingSyncCount: Int = 0,
+    val lastSyncedLabel: String = "Up to date"
 )
 
 @Composable
@@ -63,13 +64,16 @@ fun ProfileScreen(
     onOpenReportForm: () -> Unit = {},
     onNavigateTab: (String) -> Unit = {}
 ) {
-    val initials = remember(state.fullName) {
-        state.fullName
+    val displayName = state.fullName.ifBlank { "Community Member" }
+    val displayEmail = state.email.ifBlank { "Guest account" }
+
+    val initials = remember(displayName) {
+        displayName
             .split(" ")
             .take(2)
             .mapNotNull { it.firstOrNull()?.uppercase() }
             .joinToString("")
-            .ifEmpty { "AR" }
+            .ifEmpty { "AM" }
     }
 
     Scaffold(
@@ -94,11 +98,16 @@ fun ProfileScreen(
         ) {
             // 1. Hero Identity Card -> Opens EditProfileScreen
             ProfileHeroCard(
-                fullName = state.fullName,
-                email = state.email,
+                fullName = displayName,
+                email = displayEmail,
                 initials = initials,
+                role = state.role,
                 alertRadiusKm = state.alertRadiusKm,
-                onEditClick = onOpenEditProfile
+                onEditClick = onOpenEditProfile,
+                onToggleRole = {
+                    val nextRole = if (state.role == UserRole.VOLUNTEER) UserRole.REPORTER else UserRole.VOLUNTEER
+                    onRoleChanged(nextRole)
+                }
             )
 
             // 2. Bento Impact Stats Row
@@ -282,8 +291,10 @@ private fun ProfileHeroCard(
     fullName: String,
     email: String,
     initials: String,
+    role: UserRole,
     alertRadiusKm: Int,
-    onEditClick: () -> Unit
+    onEditClick: () -> Unit,
+    onToggleRole: () -> Unit
 ) {
     Surface(
         onClick = onEditClick,
@@ -393,6 +404,7 @@ private fun ProfileHeroCard(
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Surface(
+                    onClick = onToggleRole,
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
                     shape = CircleShape
                 ) {
@@ -402,16 +414,22 @@ private fun ProfileHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.FavoriteBorder,
+                            imageVector = if (role == UserRole.VOLUNTEER) Icons.Rounded.FavoriteBorder else Icons.Outlined.PhotoCamera,
                             contentDescription = null,
                             tint = Color(0xFF176661),
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Animal Rescuer · $alertRadiusKm km zone",
+                            text = "${role.label} · $alertRadiusKm km zone",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF176661)
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.SwapHoriz,
+                            contentDescription = "Switch role",
+                            tint = Color(0xFF176661),
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
