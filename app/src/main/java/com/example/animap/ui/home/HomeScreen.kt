@@ -130,8 +130,11 @@ fun HomeScreen(
             ) {
                 // Header
                 item {
+                    val activeNearbyCount = state.allReports.count {
+                        it.status.uppercase(Locale.US) !in setOf("FED", "TREATED", "RESCUED", "RESOLVED")
+                    }
                     HomeHeader(
-                        reportCount = state.allReports.size,
+                        reportCount = activeNearbyCount,
                         isRefreshing = state.isRefreshing,
                         lastUpdatedLabel = state.lastUpdatedLabel,
                         hasUnreadNotifications = state.unreadNotifications > 0,

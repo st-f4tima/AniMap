@@ -23,6 +23,8 @@ data class Report(
     val description: String = "",
     val reporterFirstName: String? = null,
     @get:PropertyName("claimedBy") @set:PropertyName("claimedBy") var claimedById: String? = null,
+    @get:PropertyName("claimedByName") @set:PropertyName("claimedByName") var claimedByName: String? = null,
+    val claimedAt: Timestamp? = null,
     val shareFirstName: Boolean = false,
     val submittedAt: Timestamp? = null,
     @get:PropertyName("ignore_pending") val isPendingSync: Boolean = false,
@@ -54,6 +56,7 @@ data class Report(
             else -> status.lowercase().replaceFirstChar { it.uppercase() }
         }
 }
+
 enum class ReportFilter(val label: String) {
     ALL("All"),
     CRITICAL("Critical"),

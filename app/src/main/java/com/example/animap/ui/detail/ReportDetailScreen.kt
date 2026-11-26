@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.animap.data.model.Report
+import com.example.animap.data.repository.ReportHistoryEntry
 import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.home.ReportThumbnail
 import com.example.animap.ui.theme.*
@@ -57,6 +58,8 @@ fun ReportDetailScreen(
     currentUserId: String,
     claimedByName: String? = null,
     exactAddress: String? = null,
+    history: List<ReportHistoryEntry> = emptyList(),
+    actionError: String? = null,
     onBack: () -> Unit = {},
     onShare: () -> Unit = {},
     onClaimTask: (Report) -> Unit = {},
@@ -84,15 +87,24 @@ fun ReportDetailScreen(
 
     val resolvedAddress = remember(exactAddress, report.lat, report.lng) {
         exactAddress?.takeIf { it.isNotBlank() }
-            ?: String.format(Locale.US, "Pinned coordinates (%.4f, %.4f)", report.lat, report.lng)
+            ?: String.format(Locale.US, "Approximate area (%.4f, %.4f)", report.lat, report.lng)
     }
 
     var selectedAction by remember { mutableStateOf(ResolutionAction.FED) }
     var noteInput by remember { mutableStateOf("") }
 
-    val timelineSteps = remember(report, isClaimedByYou, isClaimedByOther, isUnclaimed, reporterDisplayName, claimedByName) {
-        buildTimelineFromReport(
+    val timelineSteps = remember(
+        report,
+        history,
+        isClaimedByYou,
+        isClaimedByOther,
+        isUnclaimed,
+        reporterDisplayName,
+        claimedByName
+    ) {
+        buildTimelineFromHistory(
             report = report,
+            history = history,
             reporterName = reporterDisplayName,
             volunteerName = if (isClaimedByYou) "You" else (claimedByName ?: "Volunteer"),
             isUnclaimed = isUnclaimed
@@ -142,12 +154,28 @@ fun ReportDetailScreen(
                     reportedAtLabel = reportedRelativeTime
                 )
 
+                if (!actionError.isNullOrBlank()) {
+                    Surface(
+                        color = ErrorContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = actionError,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFA92B2B),
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
                 when {
                     isClaimedByOther -> {
                         val volunteerLabel = claimedByName ?: "A volunteer"
                         VolunteerAssignedBanner(volunteerName = volunteerLabel)
                         LocationPreviewCard(
-                            isUnlocked = false,
+                            isUnlocked = isOwnReport,
                             address = resolvedAddress,
                             footerCaption = "Only an approximate area is public. Your exact pin is shared with ${volunteerLabel.substringBefore(" ")} only.",
                             onNavigate = { onNavigateToLocation(report) }
@@ -1026,50 +1054,88 @@ private fun DetailBottomBar(
     }
 }
 
-private fun buildTimelineFromReport(
+private fun buildTimelineFromHistory(
     report: Report,
+    history: List<ReportHistoryEntry>,
     reporterName: String,
     volunteerName: String,
     isUnclaimed: Boolean
 ): List<TimelineStep> {
     val reportedTime = formatClockTime(report.createdAt)
     val statusUpper = report.status.uppercase(Locale.US)
-
     val isResolved = statusUpper == "RESOLVED"
     val isActionDone = statusUpper in setOf("FED", "TREATED", "RESCUED", "RESOLVED")
 
-    return if (isUnclaimed) {
-        listOf(
-            TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
-            TimelineStep("Claimed", "Waiting for a volunteer to claim", isCompleted = false, isCurrent = true),
-            TimelineStep("In progress", "Not yet", isCompleted = false, isCurrent = false),
-            TimelineStep("Fed / Treated / Rescued", "Not yet", isCompleted = false, isCurrent = false),
-            TimelineStep("Resolved", "Not yet", isCompleted = false, isCurrent = false)
-        )
-    } else {
-        listOf(
-            TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
-            TimelineStep("Claimed", "Claimed by $volunteerName", isCompleted = true, isCurrent = false),
-            TimelineStep(
-                title = "In progress",
-                subtitle = if (isActionDone) "Completed" else "Volunteer is helping",
-                isCompleted = isActionDone,
-                isCurrent = !isActionDone
-            ),
-            TimelineStep(
-                title = "Fed / Treated / Rescued",
-                subtitle = if (isActionDone) report.statusLabel else "Not yet",
-                isCompleted = isResolved,
-                isCurrent = isActionDone && !isResolved
-            ),
-            TimelineStep(
-                title = "Resolved",
-                subtitle = if (isResolved) "Completed" else "Not yet",
-                isCompleted = isResolved,
-                isCurrent = false
+    if (history.isEmpty()) {
+        return if (isUnclaimed) {
+            listOf(
+                TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
+                TimelineStep("Claimed", "Waiting for a volunteer to claim", isCompleted = false, isCurrent = true),
+                TimelineStep("In progress", "Not yet", isCompleted = false, isCurrent = false),
+                TimelineStep("Fed / Treated / Rescued", "Not yet", isCompleted = false, isCurrent = false),
+                TimelineStep("Resolved", "Not yet", isCompleted = false, isCurrent = false)
             )
-        )
+        } else {
+            listOf(
+                TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
+                TimelineStep("Claimed", "Claimed by $volunteerName", isCompleted = true, isCurrent = false),
+                TimelineStep(
+                    title = "In progress",
+                    subtitle = if (isActionDone) "Completed" else "Volunteer is helping",
+                    isCompleted = isActionDone,
+                    isCurrent = !isActionDone
+                ),
+                TimelineStep(
+                    title = "Fed / Treated / Rescued",
+                    subtitle = if (isActionDone) report.statusLabel else "Not yet",
+                    isCompleted = isResolved,
+                    isCurrent = isActionDone && !isResolved
+                ),
+                TimelineStep(
+                    title = "Resolved",
+                    subtitle = if (isResolved) "Completed" else "Not yet",
+                    isCompleted = isResolved,
+                    isCurrent = false
+                )
+            )
+        }
     }
+
+    val steps = mutableListOf<TimelineStep>()
+    val hasReportedEvent = history.any { it.action.equals("REPORTED", ignoreCase = true) }
+    if (!hasReportedEvent) {
+        steps += TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false)
+    }
+
+    history.forEach { entry ->
+        val timeStr = formatClockTime(entry.createdAt)
+        val actor = entry.actorName?.takeIf { it.isNotBlank() } ?: volunteerName
+        val title = when (entry.action.uppercase(Locale.US)) {
+            "REPORTED" -> "Reported"
+            "CLAIMED" -> "Claimed"
+            "RELEASED" -> "Released"
+            "FED" -> "Fed"
+            "TREATED" -> "Treated"
+            "RESCUED" -> "Rescued"
+            "RESOLVED" -> "Resolved"
+            else -> entry.action.lowercase().replaceFirstChar { it.uppercase() }
+        }
+        val detail = entry.note.ifBlank { "$timeStr · $actor" }
+        val subtitle = if (entry.note.isNotBlank() && entry.createdAt != null) {
+            "$timeStr · ${entry.note}"
+        } else {
+            detail
+        }
+        steps += TimelineStep(title = title, subtitle = subtitle, isCompleted = true, isCurrent = false)
+    }
+
+    if (isUnclaimed) {
+        steps += TimelineStep("Waiting for volunteer", "Unclaimed", isCompleted = false, isCurrent = true)
+    } else if (!isActionDone) {
+        steps += TimelineStep("In progress", "$volunteerName is helping", isCompleted = false, isCurrent = true)
+    }
+
+    return steps
 }
 
 private fun formatClockTime(timestamp: Timestamp?): String {

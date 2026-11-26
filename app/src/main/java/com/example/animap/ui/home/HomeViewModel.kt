@@ -15,6 +15,7 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 data class HomeUiState(
     val allReports: List<Report> = emptyList(),
@@ -24,8 +25,8 @@ data class HomeUiState(
     val isRefreshing: Boolean = false,
     val pendingSyncCount: Int = 0,
     val currentUserId: String = "demo_user",
-    val unreadNotifications: Int = 1,
-    val myTasksCount: Int = 2,
+    val unreadNotifications: Int = 0,
+    val myTasksCount: Int = 0,
     val lastUpdatedLabel: String = "Updated just now"
 )
 
@@ -33,24 +34,38 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val MAX_RADIUS_KM = 2.0
+        private val COMPLETED_STATUSES = setOf("FED", "TREATED", "RESCUED", "RESOLVED")
     }
 
     private val repository = ReportRepository(application)
-    private val currentUid = FirebaseAuth.getInstance().currentUser?.uid ?: "demo_user"
 
     private val _activeFilters = MutableStateFlow<Set<ReportFilter>>(emptySet())
     private val _isOffline = MutableStateFlow(!checkIsOnline(application))
     private val _isRefreshing = MutableStateFlow(false)
     private val _userCoords = MutableStateFlow<Pair<Double, Double>?>(null)
     private val _lastUpdatedLabel = MutableStateFlow("Updated just now")
+    private val _currentUid = MutableStateFlow(
+        FirebaseAuth.getInstance().currentUser?.uid ?: "demo_user"
+    )
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeReports(),
         _activeFilters,
         _isOffline,
         _isRefreshing,
-        _userCoords
-    ) { rawReports, filters, offline, refreshing, coords ->
+        _userCoords,
+        _currentUid
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val rawReports = values[0] as List<Report>
+        @Suppress("UNCHECKED_CAST")
+        val filters = values[1] as Set<ReportFilter>
+        val offline = values[2] as Boolean
+        val refreshing = values[3] as Boolean
+        @Suppress("UNCHECKED_CAST")
+        val coords = values[4] as Pair<Double, Double>?
+        val uid = values[5] as String
+
         val (uLat, uLng) = coords ?: (13.9498 to 121.6290)
 
         val enriched = rawReports.map { report ->
@@ -71,20 +86,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
 
-        val filtered = if (filters.isEmpty()) {
+        val showCompleted = ReportFilter.YOURS in filters
+        val baseNearby = if (showCompleted) {
             withinRadius
         } else {
-            withinRadius.filter { report ->
+            withinRadius.filter { it.status.uppercase(Locale.US) !in COMPLETED_STATUSES }
+        }
+
+        val filtered = if (filters.isEmpty()) {
+            baseNearby
+        } else {
+            baseNearby.filter { report ->
                 filters.all { filter ->
                     when (filter) {
                         ReportFilter.ALL -> true
                         ReportFilter.CRITICAL -> report.severityLabel == "Critical"
                         ReportFilter.UNCLAIMED -> report.statusLabel == "Unclaimed"
                         ReportFilter.UNDER_1KM -> (report.distanceKm ?: 99.0) <= 1.0
-                        ReportFilter.YOURS -> report.reporterId == currentUid
+                        ReportFilter.YOURS -> report.reporterId == uid
                     }
                 }
             }
+        }
+
+        val activeClaimedCount = enriched.count {
+            it.claimedById == uid && it.status.uppercase(Locale.US) !in COMPLETED_STATUSES
         }
 
         HomeUiState(
@@ -94,7 +120,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             isOffline = offline,
             isRefreshing = refreshing,
             pendingSyncCount = withinRadius.count { it.isPendingSync },
-            currentUserId = currentUid,
+            currentUserId = uid,
+            myTasksCount = activeClaimedCount,
             lastUpdatedLabel = _lastUpdatedLabel.value
         )
     }.stateIn(
@@ -119,6 +146,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refresh() {
+        _currentUid.value = FirebaseAuth.getInstance().currentUser?.uid ?: "demo_user"
         viewModelScope.launch {
             _isRefreshing.value = true
             refreshLocation()

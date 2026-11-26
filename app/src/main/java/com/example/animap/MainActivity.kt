@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.animap.data.model.Report
 import com.example.animap.data.outbox.ReportOutbox
+import com.example.animap.data.repository.ExactReportLocation
+import com.example.animap.data.repository.ReportRepository
 import com.example.animap.ui.auth.AuthViewModel
 import com.example.animap.ui.auth.LoginScreen
 import com.example.animap.ui.auth.RegisterScreen
@@ -59,15 +62,9 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-
-private data class PrivatePinInfo(
-    val lat: Double,
-    val lng: Double,
-    val addressNote: String? = null
-)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,6 +105,8 @@ class MainActivity : ComponentActivity() {
                     val homeVm: HomeViewModel = viewModel()
                     val homeState by homeVm.uiState.collectAsState()
 
+                    val scope = rememberCoroutineScope()
+                    val reportRepo = remember { ReportRepository(applicationContext) }
                     val firebaseAuth = remember { FirebaseAuth.getInstance() }
                     val firestore = remember { FirebaseFirestore.getInstance() }
 
@@ -124,7 +123,6 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Apply loaded profile right after AuthViewModel finishes sign-up / login
                     LaunchedEffect(authState.loadedProfile) {
                         val loaded = authState.loadedProfile ?: return@LaunchedEffect
                         profileState = profileState.copy(
@@ -134,7 +132,6 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Live Firestore listeners for users/{uid}, users/{uid}/preferences/settings, and notifications/{uid}/items
                     DisposableEffect(activeUid) {
                         if (activeUid.isBlank()) {
                             remoteNotifications = emptyList()
@@ -360,12 +357,23 @@ class MainActivity : ComponentActivity() {
                                             .collection("items").document(clicked.id)
                                             .update("read", true)
                                     }
-                                    val linkedReport = clicked.reportId?.let { id ->
-                                        homeState.allReports.find { it.id == id }
-                                    }
-                                    if (linkedReport != null) {
-                                        selectedReport = linkedReport
-                                        screen = "report_detail"
+                                    val linkedId = clicked.reportId
+                                    if (!linkedId.isNullOrBlank()) {
+                                        val cached = homeState.allReports.find { it.id == linkedId }
+                                        if (cached != null) {
+                                            selectedReport = cached
+                                            screen = "report_detail"
+                                        } else {
+                                            scope.launch {
+                                                val fetched = reportRepo.getReportById(linkedId)
+                                                if (fetched != null) {
+                                                    selectedReport = fetched
+                                                    screen = "report_detail"
+                                                } else {
+                                                    screen = "home"
+                                                }
+                                            }
+                                        }
                                     } else {
                                         screen = "home"
                                     }
@@ -392,34 +400,34 @@ class MainActivity : ComponentActivity() {
                             }
 
                             if (activeReport != null) {
-                                val canReadExact = activeUid.isNotBlank() &&
-                                        (activeReport.reporterId == activeUid || activeReport.claimedById == activeUid)
+                                var privatePin by remember(activeReport.id, activeReport.claimedById, activeUid) {
+                                    mutableStateOf<ExactReportLocation?>(null)
+                                }
+                                var resolvedClaimedByName by remember(activeReport.claimedById, activeReport.claimedByName) {
+                                    mutableStateOf(activeReport.claimedByName)
+                                }
+                                var actionError by remember(activeReport.id) { mutableStateOf<String?>(null) }
 
-                                var privatePin by remember(activeReport.id, canReadExact) {
-                                    mutableStateOf<PrivatePinInfo?>(null)
+                                val history by remember(activeReport.id) {
+                                    reportRepo.observeReportHistory(activeReport.id)
+                                }.collectAsState(initial = emptyList())
+
+                                LaunchedEffect(activeReport.id, activeReport.reporterId, activeReport.claimedById, activeUid) {
+                                    privatePin = reportRepo.getExactLocationIfAuthorized(
+                                        reportId = activeReport.id,
+                                        reporterUid = activeReport.reporterId,
+                                        claimedById = activeReport.claimedById,
+                                        currentUserUid = activeUid,
+                                    )
                                 }
 
-                                LaunchedEffect(activeReport.id, canReadExact) {
-                                    privatePin = if (!canReadExact || activeReport.id.isBlank()) {
-                                        null
-                                    } else {
-                                        runCatching {
-                                            val snap = firestore.collection("reports")
-                                                .document(activeReport.id)
-                                                .collection("private")
-                                                .document("exact")
-                                                .get()
-                                                .await()
-                                            val lat = snap.getDouble("lat")
-                                            val lng = snap.getDouble("lng")
-                                            if (lat != null && lng != null) {
-                                                PrivatePinInfo(
-                                                    lat = lat,
-                                                    lng = lng,
-                                                    addressNote = snap.getString("addressNote")
-                                                )
-                                            } else null
-                                        }.getOrNull()
+                                LaunchedEffect(activeReport.claimedById, activeReport.claimedByName) {
+                                    val claimerId = activeReport.claimedById
+                                    resolvedClaimedByName = when {
+                                        claimerId.isNullOrBlank() -> null
+                                        claimerId == activeUid -> profileState.fullName.ifBlank { "You" }
+                                        !activeReport.claimedByName.isNullOrBlank() -> activeReport.claimedByName
+                                        else -> reportRepo.getUserDisplayName(claimerId)
                                     }
                                 }
 
@@ -433,7 +441,10 @@ class MainActivity : ComponentActivity() {
                                 ReportDetailScreen(
                                     report = activeReport,
                                     currentUserId = activeUid,
+                                    claimedByName = resolvedClaimedByName,
                                     exactAddress = exactAddressLabel,
+                                    history = history,
+                                    actionError = actionError,
                                     onBack = { screen = "home" },
                                     onShare = {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -446,121 +457,60 @@ class MainActivity : ComponentActivity() {
                                         startActivity(Intent.createChooser(shareIntent, "Share report"))
                                     },
                                     onClaimTask = { report ->
-                                        selectedReport = report.copy(
-                                            claimedById = activeUid,
-                                            status = "IN_PROGRESS"
-                                        )
-                                        if (report.id.isNotBlank() && activeUid.isNotBlank()) {
-                                            val reportRef = firestore.collection("reports").document(report.id)
-                                            val batch = firestore.batch()
-                                            batch.update(
-                                                reportRef,
-                                                mapOf(
-                                                    "claimedBy" to activeUid,
-                                                    "status" to "IN_PROGRESS"
+                                        actionError = null
+                                        scope.launch {
+                                            reportRepo.claimReport(
+                                                reportId = report.id,
+                                                volunteerUid = activeUid,
+                                                volunteerName = profileState.fullName,
+                                            ).onSuccess {
+                                                selectedReport = report.copy(
+                                                    claimedById = activeUid,
+                                                    claimedByName = profileState.fullName.ifBlank { "Volunteer" },
+                                                    status = "IN_PROGRESS",
                                                 )
-                                            )
-                                            batch.set(
-                                                reportRef.collection("history").document(),
-                                                mapOf(
-                                                    "action" to "CLAIMED",
-                                                    "actorUid" to activeUid,
-                                                    "note" to "Volunteer claimed report",
-                                                    "createdAt" to FieldValue.serverTimestamp()
-                                                )
-                                            )
-                                            if (report.reporterId.isNotBlank() && report.reporterId != activeUid) {
-                                                val volunteerLabel = profileState.fullName.ifBlank { "A volunteer" }
-                                                val notifRef = firestore.collection("notifications")
-                                                    .document(report.reporterId)
-                                                    .collection("items")
-                                                    .document()
-                                                batch.set(
-                                                    notifRef,
-                                                    mapOf(
-                                                        "title" to "A volunteer claimed your report",
-                                                        "body" to "$volunteerLabel is helping with \"${report.displayTitle}\".",
-                                                        "category" to "CLAIM_UPDATE",
-                                                        "reportId" to report.id,
-                                                        "read" to false,
-                                                        "isOwnReportUpdate" to true,
-                                                        "createdAt" to FieldValue.serverTimestamp()
-                                                    )
-                                                )
+                                                homeVm.refresh()
+                                            }.onFailure { err ->
+                                                actionError = err.localizedMessage ?: "Couldn't claim report."
                                             }
-                                            batch.commit().addOnSuccessListener { homeVm.refresh() }
                                         }
                                     },
                                     onReleaseTask = { report ->
-                                        selectedReport = report.copy(
-                                            claimedById = null,
-                                            status = "REPORTED"
-                                        )
-                                        if (report.id.isNotBlank()) {
-                                            val reportRef = firestore.collection("reports").document(report.id)
-                                            val batch = firestore.batch()
-                                            batch.update(
-                                                reportRef,
-                                                mapOf(
-                                                    "claimedBy" to null,
-                                                    "status" to "REPORTED"
+                                        actionError = null
+                                        scope.launch {
+                                            reportRepo.releaseReport(
+                                                reportId = report.id,
+                                                volunteerUid = activeUid,
+                                                volunteerName = profileState.fullName,
+                                            ).onSuccess {
+                                                selectedReport = report.copy(
+                                                    claimedById = null,
+                                                    claimedByName = null,
+                                                    status = "REPORTED",
                                                 )
-                                            )
-                                            batch.set(
-                                                reportRef.collection("history").document(),
-                                                mapOf(
-                                                    "action" to "RELEASED",
-                                                    "actorUid" to activeUid,
-                                                    "note" to "Volunteer released task",
-                                                    "createdAt" to FieldValue.serverTimestamp()
-                                                )
-                                            )
-                                            batch.commit().addOnSuccessListener { homeVm.refresh() }
+                                                homeVm.refresh()
+                                            }.onFailure { err ->
+                                                actionError = err.localizedMessage ?: "Couldn't release task."
+                                            }
                                         }
                                     },
                                     onUpdateStatus = { report, action, note ->
-                                        selectedReport = report.copy(status = action.name)
-                                        if (report.id.isNotBlank()) {
-                                            val reportRef = firestore.collection("reports").document(report.id)
-                                            val updates = mutableMapOf<String, Any>(
-                                                "status" to action.name
-                                            )
-                                            if (note.isNotBlank()) {
-                                                updates["resolutionNote"] = note
+                                        actionError = null
+                                        scope.launch {
+                                            reportRepo.updateReportStatus(
+                                                reportId = report.id,
+                                                actorUid = activeUid,
+                                                actorName = profileState.fullName,
+                                                action = action,
+                                                note = note,
+                                            ).onSuccess {
+                                                selectedReport = report.copy(status = action.name)
+                                                homeVm.refresh()
+                                                screen = "home"
+                                            }.onFailure { err ->
+                                                actionError = err.localizedMessage ?: "Couldn't update status."
                                             }
-                                            val batch = firestore.batch()
-                                            batch.update(reportRef, updates)
-                                            batch.set(
-                                                reportRef.collection("history").document(),
-                                                mapOf(
-                                                    "action" to action.name,
-                                                    "actorUid" to activeUid,
-                                                    "note" to note.trim(),
-                                                    "createdAt" to FieldValue.serverTimestamp()
-                                                )
-                                            )
-                                            if (report.reporterId.isNotBlank() && report.reporterId != activeUid) {
-                                                val notifRef = firestore.collection("notifications")
-                                                    .document(report.reporterId)
-                                                    .collection("items")
-                                                    .document()
-                                                batch.set(
-                                                    notifRef,
-                                                    mapOf(
-                                                        "title" to "Your report was marked ${action.label.lowercase()}",
-                                                        "body" to (note.takeIf { it.isNotBlank() }
-                                                            ?: "Update on \"${report.displayTitle}\"."),
-                                                        "category" to "RESOLVED_OUTCOME",
-                                                        "reportId" to report.id,
-                                                        "read" to false,
-                                                        "isOwnReportUpdate" to true,
-                                                        "createdAt" to FieldValue.serverTimestamp()
-                                                    )
-                                                )
-                                            }
-                                            batch.commit().addOnSuccessListener { homeVm.refresh() }
                                         }
-                                        screen = "home"
                                     },
                                     onNavigateToLocation = { r ->
                                         val pin = privatePin
@@ -585,64 +535,38 @@ class MainActivity : ComponentActivity() {
                                     screen = "report_detail"
                                 },
                                 onQuickUpdateStatus = { report, action ->
-                                    if (report.id.isNotBlank()) {
-                                        val reportRef = firestore.collection("reports").document(report.id)
-                                        val batch = firestore.batch()
-                                        batch.update(reportRef, "status", action.name)
-                                        batch.set(
-                                            reportRef.collection("history").document(),
-                                            mapOf(
-                                                "action" to action.name,
-                                                "actorUid" to activeUid,
-                                                "note" to "Quick update from My Tasks",
-                                                "createdAt" to FieldValue.serverTimestamp()
-                                            )
-                                        )
-                                        batch.commit().addOnSuccessListener { homeVm.refresh() }
+                                    scope.launch {
+                                        reportRepo.updateReportStatus(
+                                            reportId = report.id,
+                                            actorUid = activeUid,
+                                            actorName = profileState.fullName,
+                                            action = action,
+                                            note = "Quick update from My Tasks",
+                                        ).onSuccess { homeVm.refresh() }
                                     }
                                 },
                                 onReleaseTask = { report ->
-                                    if (report.id.isNotBlank()) {
-                                        val reportRef = firestore.collection("reports").document(report.id)
-                                        val batch = firestore.batch()
-                                        batch.update(
-                                            reportRef,
-                                            mapOf(
-                                                "claimedBy" to null,
-                                                "status" to "REPORTED"
-                                            )
-                                        )
-                                        batch.set(
-                                            reportRef.collection("history").document(),
-                                            mapOf(
-                                                "action" to "RELEASED",
-                                                "actorUid" to activeUid,
-                                                "note" to "Released from My Tasks",
-                                                "createdAt" to FieldValue.serverTimestamp()
-                                            )
-                                        )
-                                        batch.commit().addOnSuccessListener { homeVm.refresh() }
+                                    scope.launch {
+                                        reportRepo.releaseReport(
+                                            reportId = report.id,
+                                            volunteerUid = activeUid,
+                                            volunteerName = profileState.fullName,
+                                        ).onSuccess { homeVm.refresh() }
                                     }
                                 },
                                 onNavigateToLocation = { report ->
-                                    if (report.id.isNotBlank() && activeUid.isNotBlank()) {
-                                        firestore.collection("reports")
-                                            .document(report.id)
-                                            .collection("private")
-                                            .document("exact")
-                                            .get()
-                                            .addOnSuccessListener { snap ->
-                                                val lat = snap.getDouble("lat")
-                                                val lng = snap.getDouble("lng")
-                                                if (lat != null && lng != null) {
-                                                    launchGoogleMapsCoords(lat, lng)
-                                                } else {
-                                                    launchGoogleMaps(report)
-                                                }
-                                            }
-                                            .addOnFailureListener { launchGoogleMaps(report) }
-                                    } else {
-                                        launchGoogleMaps(report)
+                                    scope.launch {
+                                        val exact = reportRepo.getExactLocationIfAuthorized(
+                                            reportId = report.id,
+                                            reporterUid = report.reporterId,
+                                            claimedById = report.claimedById,
+                                            currentUserUid = activeUid,
+                                        )
+                                        if (exact != null) {
+                                            launchGoogleMapsCoords(exact.lat, exact.lng)
+                                        } else {
+                                            launchGoogleMaps(report)
+                                        }
                                     }
                                 },
                                 onExploreNearby = { screen = "home" },
@@ -755,9 +679,18 @@ class MainActivity : ComponentActivity() {
                             onNavigateTab = ::goToTab,
                             onOpenReportForm = { screen = "report" },
                             onViewDetails = { reportId ->
-                                selectedReport = homeState.allReports.find { it.id == reportId }
-                                if (selectedReport != null) {
+                                val found = homeState.allReports.find { it.id == reportId }
+                                if (found != null) {
+                                    selectedReport = found
                                     screen = "report_detail"
+                                } else {
+                                    scope.launch {
+                                        val fetched = reportRepo.getReportById(reportId)
+                                        if (fetched != null) {
+                                            selectedReport = fetched
+                                            screen = "report_detail"
+                                        }
+                                    }
                                 }
                             },
                         )
@@ -768,7 +701,6 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Translucent Cream scrim behind the phone's status bar so icons stay readable while scrolling
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)

@@ -96,6 +96,8 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
             "photoUrl" to photoUrl,
             "status" to "REPORTED",
             "claimedBy" to null,
+            "claimedByName" to null,
+            "claimedAt" to null,
             "shareFirstName" to r.shareFirstName,
             "reporterFirstName" to if (r.shareFirstName) r.reporterFirstName else null,
             "createdAt" to Timestamp(Date(r.createdAt)),
@@ -108,9 +110,17 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
             "accuracyM" to r.accuracyM?.toDouble(),
             "addressNote" to r.addressNote,
         )
+        val historyDoc = hashMapOf<String, Any?>(
+            "action" to "REPORTED",
+            "actorUid" to uid,
+            "actorName" to if (r.shareFirstName) r.reporterFirstName else null,
+            "note" to "Report submitted",
+            "createdAt" to Timestamp(Date(r.createdAt)),
+        )
         db.batch()
             .set(reportRef, publicDoc)
             .set(reportRef.collection("private").document("exact"), privateDoc)
+            .set(reportRef.collection("history").document("initial"), historyDoc)
             .commit()
             .await()
     }
