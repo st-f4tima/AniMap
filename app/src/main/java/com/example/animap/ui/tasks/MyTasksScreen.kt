@@ -20,12 +20,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.animap.data.model.Report
+import com.example.animap.data.repository.ExactReportLocation
+import com.example.animap.data.repository.ReportRepository
 import com.example.animap.ui.components.AniMapBottomBar
 import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.detail.ResolutionAction
@@ -55,27 +59,48 @@ fun MyTasksScreen(
     onOpenReportForm: () -> Unit = {},
     onNavigateTab: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val repository = remember(context) { ReportRepository(context.applicationContext) }
+
+    val queriedTasks by remember(repository, currentUserId) {
+        repository.observeMyTasks(currentUserId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val queriedMyReports by remember(repository, currentUserId) {
+        repository.observeMyReports(currentUserId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val distanceLookup = remember(allReports) {
+        allReports.associate { it.id to it.distanceKm }
+    }
+
     var selectedTab by remember { mutableStateOf(TaskTab.ACTIVE) }
     var reportToUpdate by remember { mutableStateOf<Report?>(null) }
 
-    val activeClaimedTasks = remember(allReports, currentUserId) {
-        allReports.filter { report ->
-            report.claimedById == currentUserId &&
-                    report.status.uppercase(Locale.US) !in CompletedStatuses
+    val myTasksSource = remember(queriedTasks, allReports, currentUserId, distanceLookup) {
+        val base = queriedTasks.ifEmpty {
+            allReports.filter { it.claimedById == currentUserId }
+        }
+        base.map { r -> r.copy(distanceKm = r.distanceKm ?: distanceLookup[r.id]) }
+    }
+
+    val activeClaimedTasks = remember(myTasksSource) {
+        myTasksSource.filter { report ->
+            report.status.uppercase(Locale.US) !in CompletedStatuses
         }
     }
 
-    val completedTasks = remember(allReports, currentUserId) {
-        allReports.filter { report ->
-            report.claimedById == currentUserId &&
-                    report.status.uppercase(Locale.US) in CompletedStatuses
+    val completedTasks = remember(myTasksSource) {
+        myTasksSource.filter { report ->
+            report.status.uppercase(Locale.US) in CompletedStatuses
         }
     }
 
-    val submittedReports = remember(allReports, currentUserId) {
-        allReports.filter { report ->
-            report.reporterId == currentUserId
+    val submittedReports = remember(queriedMyReports, allReports, currentUserId, distanceLookup) {
+        val base = queriedMyReports.ifEmpty {
+            allReports.filter { it.reporterId == currentUserId }
         }
+        base.map { r -> r.copy(distanceKm = r.distanceKm ?: distanceLookup[r.id]) }
     }
 
     val displayedList = when (selectedTab) {
@@ -164,8 +189,17 @@ fun MyTasksScreen(
                     when (selectedTab) {
                         TaskTab.ACTIVE -> ActiveTaskCard(
                             report = report,
+                            currentUserId = currentUserId,
+                            repository = repository,
                             onCardClick = { onSelectReport(report) },
-                            onNavigateClick = { onNavigateToLocation(report) },
+                            onNavigateClick = { exact ->
+                                val target = if (exact != null) {
+                                    report.copy(lat = exact.lat, lng = exact.lng)
+                                } else {
+                                    report
+                                }
+                                onNavigateToLocation(target)
+                            },
                             onCompleteClick = { reportToUpdate = report },
                             onReleaseClick = { onReleaseTask(report) }
                         )
@@ -257,11 +291,29 @@ private fun TasksTabBar(
 @Composable
 private fun ActiveTaskCard(
     report: Report,
+    currentUserId: String,
+    repository: ReportRepository,
     onCardClick: () -> Unit,
-    onNavigateClick: () -> Unit,
+    onNavigateClick: (ExactReportLocation?) -> Unit,
     onCompleteClick: () -> Unit,
     onReleaseClick: () -> Unit
 ) {
+    var exactLocation by remember(report.id, currentUserId) {
+        mutableStateOf<ExactReportLocation?>(null)
+    }
+
+    LaunchedEffect(report.id, report.claimedById, currentUserId) {
+        exactLocation = repository.getExactLocationIfAuthorized(
+            reportId = report.id,
+            reporterUid = report.reporterId,
+            claimedById = report.claimedById,
+            currentUserUid = currentUserId,
+        )
+    }
+
+    val displayLat = exactLocation?.lat ?: report.lat
+    val displayLng = exactLocation?.lng ?: report.lng
+
     Surface(
         color = Color(0xFFFFFDF9),
         shape = RoundedCornerShape(20.dp),
@@ -357,7 +409,7 @@ private fun ActiveTaskCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = String.format(Locale.US, "%.4f, %.4f", report.lat, report.lng),
+                            text = String.format(Locale.US, "%.4f, %.4f", displayLat, displayLng),
                             style = MaterialTheme.typography.labelMedium,
                             color = Success,
                             maxLines = 1,
@@ -367,7 +419,7 @@ private fun ActiveTaskCard(
 
                     AniMapButton(
                         text = "Navigate",
-                        onClick = onNavigateClick,
+                        onClick = { onNavigateClick(exactLocation) },
                         containerColor = BrandSand,
                         leadingIcon = Icons.Rounded.NearMe,
                         height = 34.dp,
@@ -465,7 +517,7 @@ private fun CompletedTaskCard(
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = report.statusLabel,
+                                text = report.statusLabel.replace('_', ' '),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Success
@@ -540,7 +592,7 @@ private fun SubmittedReportCard(
                     }
 
                     val (statusBg, statusFg, statusText) = when {
-                        isResolved -> Triple(SuccessContainer, Success, report.statusLabel)
+                        isResolved -> Triple(SuccessContainer, Success, report.statusLabel.replace('_', ' '))
                         isClaimed -> Triple(
                             MaterialTheme.colorScheme.secondaryContainer,
                             Color(0xFF176661),

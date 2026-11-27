@@ -26,12 +26,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.animap.data.repository.ReportRepository
 import com.example.animap.ui.components.AniMapBottomBar
 import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.theme.*
+import com.google.firebase.auth.FirebaseAuth
+import java.util.Locale
 
 enum class UserRole(val label: String) {
     REPORTER("Reporter"),
@@ -45,7 +50,7 @@ data class ProfileUiState(
     val rescuesCount: Int = 0,
     val activeTasksCount: Int = 0,
     val role: UserRole = UserRole.REPORTER,
-    val alertRadiusKm: Int = 2,
+    val alertRadiusKm: Int = ReportRepository.FIXED_ALERT_RADIUS_KM,
     val criticalAlertsOnly: Boolean = false,
     val updatesOnMyReports: Boolean = true,
     val approximateLocationPublic: Boolean = true,
@@ -53,17 +58,62 @@ data class ProfileUiState(
     val lastSyncedLabel: String = "Up to date"
 )
 
+private val CompletedTaskStatuses = setOf("FED", "TREATED", "RESCUED", "RESOLVED")
+
 @Composable
 fun ProfileScreen(
     state: ProfileUiState = ProfileUiState(),
     onOpenEditProfile: () -> Unit = {},
     onOpenAlertsPrivacy: () -> Unit = {},
+    onPreferencesLoaded: (ProfileUiState) -> Unit = {},
     onRoleChanged: (UserRole) -> Unit = {},
     onSyncNow: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenReportForm: () -> Unit = {},
     onNavigateTab: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val repository = remember(context) { ReportRepository(context.applicationContext) }
+    val currentUid = remember { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }
+
+    val savedPrefs by remember(repository, currentUid) {
+        repository.observeUserPreferences(currentUid)
+    }.collectAsStateWithLifecycle(initialValue = null)
+
+    val myReports by remember(repository, currentUid) {
+        repository.observeMyReports(currentUid)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val myTasks by remember(repository, currentUid) {
+        repository.observeMyTasks(currentUid)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    LaunchedEffect(savedPrefs) {
+        val prefs = savedPrefs ?: return@LaunchedEffect
+        val synced = state.copy(
+            alertRadiusKm = ReportRepository.FIXED_ALERT_RADIUS_KM,
+            criticalAlertsOnly = prefs.criticalAlertsOnly,
+            updatesOnMyReports = prefs.updatesOnMyReports,
+            approximateLocationPublic = prefs.approximateLocationPublic,
+        )
+        if (synced != state) {
+            onPreferencesLoaded(synced)
+        }
+    }
+
+    val effectiveApproxPin = savedPrefs?.approximateLocationPublic ?: state.approximateLocationPublic
+    val reportsCount = if (currentUid.isNotBlank()) myReports.size else state.reportsCount
+    val rescuesCount = if (currentUid.isNotBlank()) {
+        myTasks.count { it.status.uppercase(Locale.US) in CompletedTaskStatuses }
+    } else {
+        state.rescuesCount
+    }
+    val activeTasksCount = if (currentUid.isNotBlank()) {
+        myTasks.count { it.status.uppercase(Locale.US) !in CompletedTaskStatuses }
+    } else {
+        state.activeTasksCount
+    }
+
     val displayName = state.fullName.ifBlank { "Community Member" }
     val displayEmail = state.email.ifBlank { "Guest account" }
 
@@ -83,7 +133,7 @@ fun ProfileScreen(
                 selected = "Profile",
                 onNavigate = onNavigateTab,
                 onReport = onOpenReportForm,
-                tasksBadge = state.activeTasksCount
+                tasksBadge = activeTasksCount
             )
         }
     ) { innerPadding ->
@@ -102,7 +152,7 @@ fun ProfileScreen(
                 email = displayEmail,
                 initials = initials,
                 role = state.role,
-                alertRadiusKm = state.alertRadiusKm,
+                alertRadiusKm = ReportRepository.FIXED_ALERT_RADIUS_KM,
                 onEditClick = onOpenEditProfile,
                 onToggleRole = {
                     val nextRole = if (state.role == UserRole.VOLUNTEER) UserRole.REPORTER else UserRole.VOLUNTEER
@@ -116,7 +166,7 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 BentoStatTile(
-                    value = "${state.reportsCount}",
+                    value = "$reportsCount",
                     label = "Reports",
                     icon = Icons.Outlined.Campaign,
                     accentBg = BrandYellow.copy(alpha = 0.28f),
@@ -124,7 +174,7 @@ fun ProfileScreen(
                     modifier = Modifier.weight(1f)
                 )
                 BentoStatTile(
-                    value = "${state.rescuesCount}",
+                    value = "$rescuesCount",
                     label = "Rescues",
                     icon = Icons.Rounded.FavoriteBorder,
                     accentBg = BrandTeal.copy(alpha = 0.28f),
@@ -132,7 +182,7 @@ fun ProfileScreen(
                     modifier = Modifier.weight(1f)
                 )
                 BentoStatTile(
-                    value = "${state.activeTasksCount}",
+                    value = "$activeTasksCount",
                     label = "Active",
                     icon = Icons.Rounded.Pets,
                     accentBg = BrandOrange.copy(alpha = 0.22f),
@@ -235,7 +285,7 @@ fun ProfileScreen(
                                 color = InkBrown
                             )
                             Text(
-                                text = "${state.alertRadiusKm} km radius · ${if (state.approximateLocationPublic) "Approximate pin" else "Exact pin"}",
+                                text = "${ReportRepository.FIXED_ALERT_RADIUS_KM} km zone · ${if (effectiveApproxPin) "Approximate pin" else "Exact pin"}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = InkBrownSoft
                             )

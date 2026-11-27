@@ -42,17 +42,33 @@ data class ExactReportLocation(
     val addressNote: String? = null,
 )
 
+data class UserPreferences(
+    val alertRadiusKm: Int = ReportRepository.FIXED_ALERT_RADIUS_KM,
+    val criticalAlertsOnly: Boolean = false,
+    val updatesOnMyReports: Boolean = true,
+    val approximateLocationPublic: Boolean = true,
+)
+
 class ReportRepository(
     context: Context,
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
+    companion object {
+        const val FIXED_ALERT_RADIUS_KM = 2
+        const val DEFAULT_PAGE_SIZE = 50L
+    }
+
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
     private val reportsCollection = firestore.collection("reports")
     private val usersCollection = firestore.collection("users")
     private val outbox = ReportOutbox.get(context)
 
-    fun observeReports(): Flow<List<Report>> = combine(
-        observeRemoteReports(),
+    /**
+     * Bounded real-time feed of recent reports merged with local pending outbox items.
+     * Increase [limit] to paginate additional pages without a full collection scan.
+     */
+    fun observeReports(limit: Long = DEFAULT_PAGE_SIZE): Flow<List<Report>> = combine(
+        observeRemoteReports(limit),
         outbox.items
     ) { remoteReports, localOutbox ->
         val remoteIds = remoteReports.map { it.id }.toSet()
@@ -82,9 +98,10 @@ class ReportRepository(
         pendingLocal + remoteReports
     }
 
-    private fun observeRemoteReports(): Flow<List<Report>> = callbackFlow {
+    private fun observeRemoteReports(limit: Long): Flow<List<Report>> = callbackFlow {
         val registration = reportsCollection
             .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(limit.coerceAtLeast(1L))
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
                     android.util.Log.e("ReportRepository", "Firestore listen failed", error)
@@ -104,6 +121,144 @@ class ReportRepository(
                 }
             }
         awaitClose { registration.remove() }
+    }
+
+    /** Dedicated query for tasks claimed by [uid] (`claimedBy == uid`). */
+    fun observeMyTasks(uid: String, limit: Long = DEFAULT_PAGE_SIZE): Flow<List<Report>> = callbackFlow {
+        if (uid.isBlank() || uid == "demo_user") {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+        val reg = reportsCollection
+            .whereEqualTo("claimedBy", uid)
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(limit.coerceAtLeast(1L))
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                if (error != null) {
+                    android.util.Log.e("ReportRepository", "observeMyTasks failed", error)
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+                val items = snapshot?.documents?.mapNotNull { doc ->
+                    runCatching { doc.toReport(doc.metadata.hasPendingWrites()) }.getOrNull()
+                }.orEmpty()
+                trySend(items)
+            }
+        awaitClose { reg.remove() }
+    }
+
+    /** Dedicated query for reports submitted by [uid] (`reporterUid == uid`), merged with local pending writes. */
+    fun observeMyReports(uid: String, limit: Long = DEFAULT_PAGE_SIZE): Flow<List<Report>> {
+        if (uid.isBlank() || uid == "demo_user") {
+            return kotlinx.coroutines.flow.flowOf(emptyList())
+        }
+        val remoteFlow = callbackFlow {
+            val reg = reportsCollection
+                .whereEqualTo("reporterUid", uid)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(limit.coerceAtLeast(1L))
+                .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                    if (error != null) {
+                        android.util.Log.e("ReportRepository", "observeMyReports failed", error)
+                        trySend(emptyList())
+                        return@addSnapshotListener
+                    }
+                    val items = snapshot?.documents?.mapNotNull { doc ->
+                        runCatching { doc.toReport(doc.metadata.hasPendingWrites()) }.getOrNull()
+                    }.orEmpty()
+                    trySend(items)
+                }
+            awaitClose { reg.remove() }
+        }
+
+        return combine(remoteFlow, outbox.items) { remoteReports, localOutbox ->
+            val remoteIds = remoteReports.map { it.id }.toSet()
+            val pendingMine = localOutbox
+                .filter { it.reporterUid == uid && (it.state != SyncState.SYNCED || it.id !in remoteIds) }
+                .sortedByDescending { it.createdAt }
+                .map { p ->
+                    Report(
+                        id = p.id,
+                        animal = p.animal.name,
+                        createdAt = Timestamp(Date(p.createdAt)),
+                        lat = p.lat,
+                        lng = p.lng,
+                        reporterId = uid,
+                        status = "REPORTED",
+                        condition = p.condition.name,
+                        observations = p.factors.map { it.name },
+                        severity = p.severity.name,
+                        description = p.description,
+                        reporterFirstName = p.reporterFirstName,
+                        photoUrl = p.photoUrl,
+                        isPendingSync = p.state != SyncState.SYNCED
+                    )
+                }
+            pendingMine + remoteReports
+        }
+    }
+
+    /** Cursor-based pagination helper for loading older reports beyond the initial page. */
+    suspend fun fetchReportsPage(
+        lastCreatedAt: Timestamp?,
+        pageSize: Long = DEFAULT_PAGE_SIZE,
+    ): List<Report> = runCatching {
+        var query: Query = reportsCollection
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(pageSize.coerceAtLeast(1L))
+        if (lastCreatedAt != null) {
+            query = query.startAfter(lastCreatedAt)
+        }
+        val snap = query.get().await()
+        snap.documents.mapNotNull { doc ->
+            runCatching { doc.toReport(isPendingSync = false) }.getOrNull()
+        }
+    }.getOrDefault(emptyList())
+
+    fun observeUserPreferences(uid: String): Flow<UserPreferences> = callbackFlow {
+        if (uid.isBlank() || uid == "demo_user") {
+            trySend(UserPreferences())
+            close()
+            return@callbackFlow
+        }
+        val reg = usersCollection.document(uid)
+            .collection("preferences")
+            .document("settings")
+            .addSnapshotListener { snap, error ->
+                if (error != null || snap == null || !snap.exists()) {
+                    trySend(UserPreferences())
+                    return@addSnapshotListener
+                }
+                trySend(
+                    UserPreferences(
+                        alertRadiusKm = FIXED_ALERT_RADIUS_KM,
+                        criticalAlertsOnly = snap.getBoolean("criticalAlertsOnly") ?: false,
+                        updatesOnMyReports = snap.getBoolean("updatesOnMyReports") ?: true,
+                        approximateLocationPublic = snap.getBoolean("approximateLocationPublic") ?: true,
+                    )
+                )
+            }
+        awaitClose { reg.remove() }
+    }
+
+    /** Persists notification & privacy settings to `users/{uid}/preferences/settings` (radius fixed at 2 km). */
+    suspend fun saveUserPreferences(uid: String, prefs: UserPreferences): Result<Unit> = runCatching {
+        require(uid.isNotBlank() && uid != "demo_user") { "Sign in to save preferences." }
+        usersCollection.document(uid)
+            .collection("preferences")
+            .document("settings")
+            .set(
+                mapOf(
+                    "alertRadiusKm" to FIXED_ALERT_RADIUS_KM,
+                    "criticalAlertsOnly" to prefs.criticalAlertsOnly,
+                    "updatesOnMyReports" to prefs.updatesOnMyReports,
+                    "approximateLocationPublic" to prefs.approximateLocationPublic,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+                SetOptions.merge()
+            )
+            .await()
     }
 
     private fun DocumentSnapshot.toReport(isPendingSync: Boolean = false): Report {
@@ -176,7 +331,7 @@ class ReportRepository(
         }.getOrNull()
     }
 
-    /** Fetches a single report by ID (used when opening details from MapScreen or Notifications outside the 2 km home feed). */
+    /** Fetches a single report by ID. */
     suspend fun getReportById(reportId: String): Report? {
         if (reportId.isBlank()) return null
         return runCatching {
@@ -213,11 +368,7 @@ class ReportRepository(
         }.getOrNull()
     }
 
-    /**
-     * Atomic claim via Firestore transaction so two volunteers cannot claim the same report.
-     * Sets `claimedBy`, `claimedByName`, `claimedAt`, `status`, appends a `history` entry,
-     * and notifies the reporter + enqueues FCM push fanout.
-     */
+    /** Atomic claim via Firestore transaction so two volunteers cannot claim the same report. */
     suspend fun claimReport(
         reportId: String,
         volunteerUid: String,
@@ -403,7 +554,7 @@ class ReportRepository(
     }
 
     /** Real-time notifications from `notifications/{uid}/items`. */
-    fun observeNotifications(uid: String): Flow<List<AppNotification>> = callbackFlow {
+    fun observeNotifications(uid: String, limit: Long = 50L): Flow<List<AppNotification>> = callbackFlow {
         if (uid.isBlank() || uid == "demo_user") {
             trySend(emptyList())
             close()
@@ -413,6 +564,7 @@ class ReportRepository(
             .document(uid)
             .collection("items")
             .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(limit.coerceAtLeast(1L))
             .addSnapshotListener { snap, error ->
                 if (error != null || snap == null) {
                     trySend(emptyList())
@@ -481,7 +633,7 @@ class ReportRepository(
         }
     }
 
-    /** Stores user's latest coordinates so nearby critical reports can notify users within their radius. */
+    /** Stores user's latest coordinates so nearby critical reports can notify users within 2 km. */
     suspend fun updateUserLastLocation(uid: String, lat: Double, lng: Double) {
         if (uid.isBlank() || uid == "demo_user") return
         runCatching {
@@ -498,7 +650,7 @@ class ReportRepository(
         }
     }
 
-    /** Creates in-app notification + FCM push outbox entry for a target user. */
+    /** Creates in-app notification + FCM push outbox entry when the target user has that alert type enabled. */
     suspend fun dispatchUserNotification(
         targetUid: String,
         title: String,
@@ -509,6 +661,17 @@ class ReportRepository(
     ) {
         if (targetUid.isBlank()) return
         runCatching {
+            val prefSnap = usersCollection.document(targetUid)
+                .collection("preferences")
+                .document("settings")
+                .get()
+                .await()
+
+            if (isOwnReportUpdate || category == "CLAIM_UPDATE" || category == "RESOLVED_OUTCOME") {
+                val updatesEnabled = prefSnap.getBoolean("updatesOnMyReports") ?: true
+                if (!updatesEnabled) return@runCatching
+            }
+
             val itemRef = firestore.collection("notifications")
                 .document(targetUid)
                 .collection("items")
@@ -547,13 +710,14 @@ class ReportRepository(
         }
     }
 
-    /** Fans out CRITICAL_NEARBY notifications to nearby users within their configured radius (default 2 km). */
+    /** Fans out CRITICAL_NEARBY notifications to opted-in users within the fixed 2 km radius. */
     suspend fun notifyNearbyUsersOfCriticalReport(
         reportId: String,
         reporterUid: String,
         reportTitle: String,
         approxLat: Double,
         approxLng: Double,
+        isCritical: Boolean = true,
     ) {
         runCatching {
             val usersSnap = usersCollection.get().await()
@@ -568,14 +732,15 @@ class ReportRepository(
                     .document("settings")
                     .get()
                     .await()
-                val radiusKm = (prefSnap.getLong("alertRadiusKm") ?: 2L).toDouble()
+                val criticalOnly = prefSnap.getBoolean("criticalAlertsOnly") ?: false
+                if (criticalOnly && !isCritical) continue
 
                 val distKm = calculateDistanceKm(uLat, uLng, approxLat, approxLng)
-                if (distKm <= radiusKm) {
+                if (distKm <= FIXED_ALERT_RADIUS_KM.toDouble()) {
                     val distLabel = String.format(Locale.US, "%.1f km away", distKm)
                     dispatchUserNotification(
                         targetUid = targetUid,
-                        title = "Critical alert $distLabel",
+                        title = if (isCritical) "Critical alert $distLabel" else "Nearby report $distLabel",
                         body = "$reportTitle needs urgent assistance.",
                         category = "CRITICAL_NEARBY",
                         reportId = reportId,

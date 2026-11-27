@@ -1,7 +1,6 @@
 package com.example.animap.ui.profile
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,18 +9,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.animap.data.repository.ReportRepository
+import com.example.animap.data.repository.UserPreferences
 import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.theme.*
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 
 @Composable
 fun AlertsPrivacyScreen(
@@ -29,12 +33,17 @@ fun AlertsPrivacyScreen(
     onBack: () -> Unit = {},
     onSave: (ProfileUiState) -> Unit = {}
 ) {
-    var alertRadiusKm by remember(state.alertRadiusKm) { mutableIntStateOf(state.alertRadiusKm) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val repository = remember(context) { ReportRepository(context.applicationContext) }
+    val currentUid = remember { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }
+
     var criticalAlertsOnly by remember(state.criticalAlertsOnly) { mutableStateOf(state.criticalAlertsOnly) }
     var updatesOnMyReports by remember(state.updatesOnMyReports) { mutableStateOf(state.updatesOnMyReports) }
     var approximateLocationPublic by remember(state.approximateLocationPublic) {
         mutableStateOf(state.approximateLocationPublic)
     }
+    var isSaving by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Cream,
@@ -71,7 +80,7 @@ fun AlertsPrivacyScreen(
                         color = InkBrown
                     )
                     Text(
-                        text = "Notification zone & pin visibility",
+                        text = "Notification preferences & pin visibility",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         color = InkBrownSoft
@@ -91,16 +100,31 @@ fun AlertsPrivacyScreen(
                         .padding(horizontal = 20.dp, vertical = 12.dp)
                 ) {
                     AniMapButton(
-                        text = "Save preferences",
+                        text = if (isSaving) "Saving..." else "Save preferences",
                         onClick = {
-                            onSave(
-                                state.copy(
-                                    alertRadiusKm = alertRadiusKm,
-                                    criticalAlertsOnly = criticalAlertsOnly,
-                                    updatesOnMyReports = updatesOnMyReports,
-                                    approximateLocationPublic = approximateLocationPublic
-                                )
+                            if (isSaving) return@AniMapButton
+                            val updatedState = state.copy(
+                                alertRadiusKm = ReportRepository.FIXED_ALERT_RADIUS_KM,
+                                criticalAlertsOnly = criticalAlertsOnly,
+                                updatesOnMyReports = updatesOnMyReports,
+                                approximateLocationPublic = approximateLocationPublic
                             )
+                            scope.launch {
+                                isSaving = true
+                                if (currentUid.isNotBlank()) {
+                                    repository.saveUserPreferences(
+                                        uid = currentUid,
+                                        prefs = UserPreferences(
+                                            alertRadiusKm = ReportRepository.FIXED_ALERT_RADIUS_KM,
+                                            criticalAlertsOnly = criticalAlertsOnly,
+                                            updatesOnMyReports = updatesOnMyReports,
+                                            approximateLocationPublic = approximateLocationPublic,
+                                        )
+                                    )
+                                }
+                                isSaving = false
+                                onSave(updatedState)
+                            }
                         },
                         containerColor = BrandTeal,
                         leadingIcon = Icons.Rounded.Check,
@@ -120,40 +144,52 @@ fun AlertsPrivacyScreen(
         ) {
             // 1. Alerts Card
             PreferencesCard(title = "Nearby alerts") {
-                Text(
-                    text = "Alert radius",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = InkBrownSoft
-                )
-
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(SurfaceMid)
-                        .padding(4.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    listOf(1, 2).forEach { km ->
-                        val isSelected = alertRadiusKm == km
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) Color.White else Color.Transparent)
-                                .clickable { alertRadiusKm = km },
-                            contentAlignment = Alignment.Center
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Alert radius",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = InkBrown
+                        )
+                        Text(
+                            text = "Fixed neighborhood coverage zone",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = InkBrownSoft
+                        )
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = SurfaceMid,
+                        border = BorderStroke(1.dp, OutlineSoft)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = InkBrownSoft,
+                                modifier = Modifier.size(13.dp)
+                            )
                             Text(
-                                text = "$km km",
+                                text = "${ReportRepository.FIXED_ALERT_RADIUS_KM} km",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 color = InkBrown
                             )
                         }
                     }
                 }
+
+                HorizontalDivider(color = OutlineSoft)
 
                 PreferenceSwitchRow(
                     title = "Critical alerts only",
