@@ -11,7 +11,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.animap.data.model.Report
 import com.example.animap.data.model.ReportFilter
 import com.example.animap.data.repository.ReportRepository
+import com.example.animap.notifications.AniMapMessagingService
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -25,11 +27,13 @@ data class HomeUiState(
     val isRefreshing: Boolean = false,
     val pendingSyncCount: Int = 0,
     val currentUserId: String = "demo_user",
+    val notifications: List<AppNotification> = emptyList(),
     val unreadNotifications: Int = 0,
     val myTasksCount: Int = 0,
     val lastUpdatedLabel: String = "Updated just now"
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
@@ -38,6 +42,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val repository = ReportRepository(application)
+    private val firebaseAuth = FirebaseAuth.getInstance()
 
     private val _activeFilters = MutableStateFlow<Set<ReportFilter>>(emptySet())
     private val _isOffline = MutableStateFlow(!checkIsOnline(application))
@@ -45,8 +50,38 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _userCoords = MutableStateFlow<Pair<Double, Double>?>(null)
     private val _lastUpdatedLabel = MutableStateFlow("Updated just now")
     private val _currentUid = MutableStateFlow(
-        FirebaseAuth.getInstance().currentUser?.uid ?: "demo_user"
+        firebaseAuth.currentUser?.uid ?: "demo_user"
     )
+
+    private var seenNotificationIds: Set<String>? = null
+
+    private val authListener = FirebaseAuth.AuthStateListener { auth ->
+        val newUid = auth.currentUser?.uid ?: "demo_user"
+        if (_currentUid.value != newUid) {
+            seenNotificationIds = null
+            _currentUid.value = newUid
+        }
+    }
+
+    private val remoteNotificationsFlow: Flow<List<AppNotification>> =
+        _currentUid.flatMapLatest { uid ->
+            repository.observeNotifications(uid)
+        }.onEach { list ->
+            val previousIds = seenNotificationIds
+            val currentIds = list.map { it.id }.toSet()
+            if (previousIds != null) {
+                list.filter { it.isUnread && it.id !in previousIds }.forEach { fresh ->
+                    AniMapMessagingService.showSystemNotification(
+                        context = getApplication(),
+                        notificationKey = fresh.id,
+                        title = fresh.title,
+                        body = fresh.body,
+                        reportId = fresh.reportId,
+                    )
+                }
+            }
+            seenNotificationIds = currentIds
+        }
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeReports(),
@@ -54,7 +89,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _isOffline,
         _isRefreshing,
         _userCoords,
-        _currentUid
+        _currentUid,
+        remoteNotificationsFlow
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val rawReports = values[0] as List<Report>
@@ -65,6 +101,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         val coords = values[4] as Pair<Double, Double>?
         val uid = values[5] as String
+        @Suppress("UNCHECKED_CAST")
+        val remoteNotifications = values[6] as List<AppNotification>
 
         val (uLat, uLng) = coords ?: (13.9498 to 121.6290)
 
@@ -109,6 +147,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
+        val pendingCount = withinRadius.count { it.isPendingSync }
+        val allNotifications = buildList {
+            if (pendingCount > 0) {
+                add(
+                    AppNotification(
+                        id = "sync_pending",
+                        title = if (pendingCount == 1) {
+                            "1 report waiting to sync"
+                        } else {
+                            "$pendingCount reports waiting to sync"
+                        },
+                        body = "Saved on your phone. It will upload automatically once your connection stabilizes.",
+                        timeLabel = "Just now",
+                        category = NotificationCategory.SYNC_REMINDER,
+                        isUnread = true,
+                        isOwnReportUpdate = true
+                    )
+                )
+            }
+            addAll(remoteNotifications)
+        }
+
         val activeClaimedCount = enriched.count {
             it.claimedById == uid && it.status.uppercase(Locale.US) !in COMPLETED_STATUSES
         }
@@ -119,8 +179,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             activeFilters = filters,
             isOffline = offline,
             isRefreshing = refreshing,
-            pendingSyncCount = withinRadius.count { it.isPendingSync },
+            pendingSyncCount = pendingCount,
             currentUserId = uid,
+            notifications = allNotifications,
+            unreadNotifications = allNotifications.count { it.isUnread },
             myTasksCount = activeClaimedCount,
             lastUpdatedLabel = _lastUpdatedLabel.value
         )
@@ -131,8 +193,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
+        firebaseAuth.addAuthStateListener(authListener)
         observeNetworkConnectivity(application)
         refreshLocation()
+    }
+
+    override fun onCleared() {
+        firebaseAuth.removeAuthStateListener(authListener)
+        super.onCleared()
     }
 
     fun toggleFilter(filter: ReportFilter) {
@@ -146,7 +214,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refresh() {
-        _currentUid.value = FirebaseAuth.getInstance().currentUser?.uid ?: "demo_user"
+        _currentUid.value = firebaseAuth.currentUser?.uid ?: "demo_user"
         viewModelScope.launch {
             _isRefreshing.value = true
             refreshLocation()
@@ -160,9 +228,33 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         repository.syncPendingWrites()
     }
 
+    fun markNotificationRead(notificationId: String) {
+        val uid = _currentUid.value
+        if (uid.isBlank() || uid == "demo_user" || notificationId == "sync_pending") return
+        viewModelScope.launch {
+            repository.markNotificationRead(uid, notificationId)
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        val uid = _currentUid.value
+        if (uid.isBlank() || uid == "demo_user") return
+        val unreadIds = uiState.value.notifications
+            .filter { it.isUnread && it.id != "sync_pending" }
+            .map { it.id }
+        if (unreadIds.isEmpty()) return
+        viewModelScope.launch {
+            repository.markAllNotificationsRead(uid, unreadIds)
+        }
+    }
+
     private fun refreshLocation() {
         viewModelScope.launch {
-            _userCoords.value = repository.getCurrentLocation()
+            val coords = repository.getCurrentLocation()
+            _userCoords.value = coords
+            if (coords != null) {
+                repository.updateUserLastLocation(_currentUid.value, coords.first, coords.second)
+            }
         }
     }
 

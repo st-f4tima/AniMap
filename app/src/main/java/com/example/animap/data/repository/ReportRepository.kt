@@ -7,6 +7,8 @@ import com.example.animap.data.model.Report
 import com.example.animap.data.outbox.ReportOutbox
 import com.example.animap.data.outbox.SyncState
 import com.example.animap.ui.detail.ResolutionAction
+import com.example.animap.ui.home.AppNotification
+import com.example.animap.ui.home.NotificationCategory
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.firebase.Timestamp
@@ -15,12 +17,15 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.tasks.await
 import java.util.Date
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 data class ReportHistoryEntry(
     val id: String,
@@ -171,7 +176,7 @@ class ReportRepository(
         }.getOrNull()
     }
 
-    /** Fetches a single report by ID (used when opening details from MapScreen outside the 2 km home feed). */
+    /** Fetches a single report by ID (used when opening details from MapScreen or Notifications outside the 2 km home feed). */
     suspend fun getReportById(reportId: String): Report? {
         if (reportId.isBlank()) return null
         return runCatching {
@@ -210,7 +215,8 @@ class ReportRepository(
 
     /**
      * Atomic claim via Firestore transaction so two volunteers cannot claim the same report.
-     * Sets `claimedBy`, `claimedByName`, `claimedAt`, `status`, and appends a `history` entry.
+     * Sets `claimedBy`, `claimedByName`, `claimedAt`, `status`, appends a `history` entry,
+     * and notifies the reporter + enqueues FCM push fanout.
      */
     suspend fun claimReport(
         reportId: String,
@@ -262,24 +268,14 @@ class ReportRepository(
         }.await()
 
         if (reporterUidToNotify.isNotBlank() && reporterUidToNotify != volunteerUid) {
-            runCatching {
-                firestore.collection("notifications")
-                    .document(reporterUidToNotify)
-                    .collection("items")
-                    .document()
-                    .set(
-                        mapOf(
-                            "title" to "$resolvedName claimed your report",
-                            "body" to "$resolvedName is helping with \"$reportTitle\".",
-                            "category" to "CLAIM_UPDATE",
-                            "reportId" to reportId,
-                            "read" to false,
-                            "isOwnReportUpdate" to true,
-                            "createdAt" to FieldValue.serverTimestamp(),
-                        )
-                    )
-                    .await()
-            }
+            dispatchUserNotification(
+                targetUid = reporterUidToNotify,
+                title = "$resolvedName claimed your report",
+                body = "$resolvedName is helping with \"$reportTitle\".",
+                category = "CLAIM_UPDATE",
+                reportId = reportId,
+                isOwnReportUpdate = true,
+            )
         }
     }
 
@@ -294,10 +290,19 @@ class ReportRepository(
         val historyRef = reportRef.collection("history").document()
         val resolvedName = volunteerName.ifBlank { getUserDisplayName(volunteerUid) ?: "Volunteer" }
 
+        var reporterUidToNotify = ""
+        var reportTitle = "Animal report"
+
         firestore.runTransaction { tx ->
             val snap = tx.get(reportRef)
             check(snap.exists()) { "Report no longer exists." }
             check(snap.getString("claimedBy") == volunteerUid) { "Only the assigned volunteer can release this report." }
+
+            reporterUidToNotify = snap.getString("reporterUid").orEmpty()
+            reportTitle = snap.getString("title")?.takeIf { it.isNotBlank() }
+                ?: listOfNotNull(snap.getString("condition"), snap.getString("animal"))
+                    .joinToString(" ")
+                    .ifBlank { "Animal report" }
 
             tx.update(
                 reportRef,
@@ -319,9 +324,20 @@ class ReportRepository(
                 )
             )
         }.await()
+
+        if (reporterUidToNotify.isNotBlank() && reporterUidToNotify != volunteerUid) {
+            dispatchUserNotification(
+                targetUid = reporterUidToNotify,
+                title = "$resolvedName released your report",
+                body = "\"$reportTitle\" is back in the unclaimed queue for another volunteer.",
+                category = "CLAIM_UPDATE",
+                reportId = reportId,
+                isOwnReportUpdate = true,
+            )
+        }
     }
 
-    /** Atomic status update (Fed / Treated / Rescued) + history log + reporter notification. */
+    /** Atomic status update (Fed / Treated / Rescued) + history log + reporter notification + FCM push. */
     suspend fun updateReportStatus(
         reportId: String,
         actorUid: String,
@@ -368,30 +384,204 @@ class ReportRepository(
                     "action" to action.name,
                     "actorUid" to actorUid,
                     "actorName" to resolvedName,
-                    "note" to cleanNote.ifEmpty { "Marked ${action.label} by$resolvedName" },
+                    "note" to cleanNote.ifEmpty { "Marked ${action.label} by $resolvedName" },
                     "createdAt" to FieldValue.serverTimestamp(),
                 )
             )
         }.await()
 
         if (reporterUidToNotify.isNotBlank() && reporterUidToNotify != actorUid) {
-            runCatching {
-                firestore.collection("notifications")
-                    .document(reporterUidToNotify)
+            dispatchUserNotification(
+                targetUid = reporterUidToNotify,
+                title = "Your report was marked ${action.label.lowercase()}",
+                body = cleanNote.ifEmpty { "$resolvedName updated \"$reportTitle\" to ${action.label}." },
+                category = "RESOLVED_OUTCOME",
+                reportId = reportId,
+                isOwnReportUpdate = true,
+            )
+        }
+    }
+
+    /** Real-time notifications from `notifications/{uid}/items`. */
+    fun observeNotifications(uid: String): Flow<List<AppNotification>> = callbackFlow {
+        if (uid.isBlank() || uid == "demo_user") {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+        val reg = firestore.collection("notifications")
+            .document(uid)
+            .collection("items")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snap, error ->
+                if (error != null || snap == null) {
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+                val list = snap.documents.map { doc ->
+                    val cat = when (doc.getString("category")) {
+                        "CLAIM_UPDATE" -> NotificationCategory.CLAIM_UPDATE
+                        "CRITICAL_NEARBY" -> NotificationCategory.CRITICAL_NEARBY
+                        "RESOLVED_OUTCOME" -> NotificationCategory.RESOLVED_OUTCOME
+                        else -> NotificationCategory.CLAIM_UPDATE
+                    }
+                    AppNotification(
+                        id = doc.id,
+                        title = doc.getString("title") ?: "Report update",
+                        body = doc.getString("body") ?: "",
+                        timeLabel = formatRelativeTimestamp(doc.getTimestamp("createdAt")),
+                        category = cat,
+                        reportId = doc.getString("reportId"),
+                        isUnread = !(doc.getBoolean("read") ?: false),
+                        isOwnReportUpdate = doc.getBoolean("isOwnReportUpdate") ?: false,
+                    )
+                }
+                trySend(list)
+            }
+        awaitClose { reg.remove() }
+    }
+
+    /** Persists read receipt on a single notification document. */
+    suspend fun markNotificationRead(uid: String, notificationId: String) {
+        if (uid.isBlank() || notificationId.isBlank()) return
+        runCatching {
+            firestore.collection("notifications")
+                .document(uid)
+                .collection("items")
+                .document(notificationId)
+                .update(
+                    mapOf(
+                        "read" to true,
+                        "readAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+                .await()
+        }
+    }
+
+    /** Persists read receipts on all unread notifications for the user. */
+    suspend fun markAllNotificationsRead(uid: String, unreadIds: List<String>) {
+        if (uid.isBlank() || unreadIds.isEmpty()) return
+        runCatching {
+            val batch = firestore.batch()
+            unreadIds.forEach { id ->
+                val ref = firestore.collection("notifications")
+                    .document(uid)
                     .collection("items")
-                    .document()
+                    .document(id)
+                batch.update(
+                    ref,
+                    mapOf(
+                        "read" to true,
+                        "readAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+            }
+            batch.commit().await()
+        }
+    }
+
+    /** Stores user's latest coordinates so nearby critical reports can notify users within their radius. */
+    suspend fun updateUserLastLocation(uid: String, lat: Double, lng: Double) {
+        if (uid.isBlank() || uid == "demo_user") return
+        runCatching {
+            usersCollection.document(uid)
+                .set(
+                    mapOf(
+                        "lastLat" to lat,
+                        "lastLng" to lng,
+                        "lastLocationUpdatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                    SetOptions.merge()
+                )
+                .await()
+        }
+    }
+
+    /** Creates in-app notification + FCM push outbox entry for a target user. */
+    suspend fun dispatchUserNotification(
+        targetUid: String,
+        title: String,
+        body: String,
+        category: String,
+        reportId: String,
+        isOwnReportUpdate: Boolean,
+    ) {
+        if (targetUid.isBlank()) return
+        runCatching {
+            val itemRef = firestore.collection("notifications")
+                .document(targetUid)
+                .collection("items")
+                .document()
+
+            val payload = mapOf(
+                "title" to title,
+                "body" to body,
+                "category" to category,
+                "reportId" to reportId,
+                "read" to false,
+                "isOwnReportUpdate" to isOwnReportUpdate,
+                "createdAt" to FieldValue.serverTimestamp(),
+            )
+            itemRef.set(payload).await()
+
+            val userSnap = usersCollection.document(targetUid).get().await()
+            val fcmToken = userSnap.getString("fcmToken")
+            if (!fcmToken.isNullOrBlank()) {
+                firestore.collection("pushOutbox")
+                    .document(itemRef.id)
                     .set(
                         mapOf(
-                            "title" to "Your report was marked ${action.label.lowercase()}",
-                            "body" to cleanNote.ifEmpty { "$resolvedName updated \"$reportTitle\" to ${action.label}." },
-                            "category" to "RESOLVED_OUTCOME",
+                            "targetUid" to targetUid,
+                            "fcmToken" to fcmToken,
+                            "notificationId" to itemRef.id,
                             "reportId" to reportId,
-                            "read" to false,
-                            "isOwnReportUpdate" to true,
+                            "category" to category,
+                            "title" to title,
+                            "body" to body,
                             "createdAt" to FieldValue.serverTimestamp(),
                         )
                     )
                     .await()
+            }
+        }
+    }
+
+    /** Fans out CRITICAL_NEARBY notifications to nearby users within their configured radius (default 2 km). */
+    suspend fun notifyNearbyUsersOfCriticalReport(
+        reportId: String,
+        reporterUid: String,
+        reportTitle: String,
+        approxLat: Double,
+        approxLng: Double,
+    ) {
+        runCatching {
+            val usersSnap = usersCollection.get().await()
+            for (userDoc in usersSnap.documents) {
+                val targetUid = userDoc.id
+                if (targetUid == reporterUid) continue
+                val uLat = userDoc.getDouble("lastLat") ?: continue
+                val uLng = userDoc.getDouble("lastLng") ?: continue
+
+                val prefSnap = usersCollection.document(targetUid)
+                    .collection("preferences")
+                    .document("settings")
+                    .get()
+                    .await()
+                val radiusKm = (prefSnap.getLong("alertRadiusKm") ?: 2L).toDouble()
+
+                val distKm = calculateDistanceKm(uLat, uLng, approxLat, approxLng)
+                if (distKm <= radiusKm) {
+                    val distLabel = String.format(Locale.US, "%.1f km away", distKm)
+                    dispatchUserNotification(
+                        targetUid = targetUid,
+                        title = "Critical alert $distLabel",
+                        body = "$reportTitle needs urgent assistance.",
+                        category = "CRITICAL_NEARBY",
+                        reportId = reportId,
+                        isOwnReportUpdate = false,
+                    )
+                }
             }
         }
     }
@@ -426,5 +616,17 @@ class ReportRepository(
         val results = FloatArray(1)
         Location.distanceBetween(userLat, userLng, reportLat, reportLng, results)
         return (results[0] / 1000.0)
+    }
+
+    private fun formatRelativeTimestamp(timestamp: Timestamp?): String {
+        if (timestamp == null) return "Just now"
+        val diffMillis = System.currentTimeMillis() - timestamp.toDate().time
+        if (diffMillis < 60_000L) return "Just now"
+        val minutes = TimeUnit.MILLISECONDS.toMinutes(diffMillis)
+        if (minutes < 60) return "$minutes min ago"
+        val hours = TimeUnit.MILLISECONDS.toHours(diffMillis)
+        if (hours < 24) return "$hours h ago"
+        val days = TimeUnit.MILLISECONDS.toDays(diffMillis)
+        return "$days d ago"
     }
 }

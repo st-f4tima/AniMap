@@ -31,17 +31,15 @@ import com.example.animap.data.model.Report
 import com.example.animap.data.outbox.ReportOutbox
 import com.example.animap.data.repository.ExactReportLocation
 import com.example.animap.data.repository.ReportRepository
+import com.example.animap.notifications.AniMapMessagingService
 import com.example.animap.ui.auth.AuthViewModel
 import com.example.animap.ui.auth.LoginScreen
 import com.example.animap.ui.auth.RegisterScreen
 import com.example.animap.ui.auth.Role
 import com.example.animap.ui.detail.ReportDetailScreen
-import com.example.animap.ui.home.AppNotification
 import com.example.animap.ui.home.HomeScreen
 import com.example.animap.ui.home.HomeViewModel
-import com.example.animap.ui.home.NotificationCategory
 import com.example.animap.ui.home.NotificationsScreen
-import com.example.animap.ui.home.buildNotificationsFromReports
 import com.example.animap.ui.map.MapScreen
 import com.example.animap.ui.onboarding.PermissionsScreen
 import com.example.animap.ui.onboarding.ReadyScreen
@@ -55,20 +53,21 @@ import com.example.animap.ui.report.flow.ReportFlowScreen
 import com.example.animap.ui.tasks.MyTasksScreen
 import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.Cream
-import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.launch
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
+
+    private var pendingDeepLinkReportId by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingDeepLinkReportId = intent?.getStringExtra(AniMapMessagingService.EXTRA_REPORT_ID)
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
@@ -81,6 +80,7 @@ class MainActivity : ComponentActivity() {
             )
         )
 
+        AniMapMessagingService.ensureChannel(applicationContext)
         ReportOutbox.get(applicationContext).scheduleSync()
 
         setContent {
@@ -96,8 +96,6 @@ class MainActivity : ComponentActivity() {
                     }
 
                     var selectedReport by remember { mutableStateOf<Report?>(null) }
-                    var readNotificationIds by remember { mutableStateOf(setOf<String>()) }
-                    var remoteNotifications by remember { mutableStateOf<List<AppNotification>>(emptyList()) }
 
                     val authVm: AuthViewModel = viewModel()
                     val authState by authVm.state.collectAsState()
@@ -123,6 +121,27 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // Register FCM token whenever an authenticated user is active
+                    LaunchedEffect(activeUid) {
+                        if (activeUid.isNotBlank() && activeUid != "demo_user") {
+                            AniMapMessagingService.registerCurrentFcmToken(activeUid)
+                        }
+                    }
+
+                    // Handle tap on system push notification
+                    LaunchedEffect(pendingDeepLinkReportId, activeUid) {
+                        val targetId = pendingDeepLinkReportId ?: return@LaunchedEffect
+                        if (targetId.isNotBlank() && activeUid.isNotBlank()) {
+                            pendingDeepLinkReportId = null
+                            val cached = homeState.allReports.find { it.id == targetId }
+                            val report = cached ?: reportRepo.getReportById(targetId)
+                            if (report != null) {
+                                selectedReport = report
+                                screen = "report_detail"
+                            }
+                        }
+                    }
+
                     LaunchedEffect(authState.loadedProfile) {
                         val loaded = authState.loadedProfile ?: return@LaunchedEffect
                         profileState = profileState.copy(
@@ -134,7 +153,6 @@ class MainActivity : ComponentActivity() {
 
                     DisposableEffect(activeUid) {
                         if (activeUid.isBlank()) {
-                            remoteNotifications = emptyList()
                             profileState = ProfileUiState()
                             onDispose { }
                         } else {
@@ -178,36 +196,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
-                            val notifReg = firestore.collection("notifications").document(activeUid)
-                                .collection("items")
-                                .orderBy("createdAt", Query.Direction.DESCENDING)
-                                .addSnapshotListener { snap, _ ->
-                                    if (snap != null) {
-                                        remoteNotifications = snap.documents.map { doc ->
-                                            val cat = when (doc.getString("category")) {
-                                                "CLAIM_UPDATE" -> NotificationCategory.CLAIM_UPDATE
-                                                "CRITICAL_NEARBY" -> NotificationCategory.CRITICAL_NEARBY
-                                                "RESOLVED_OUTCOME" -> NotificationCategory.RESOLVED_OUTCOME
-                                                else -> NotificationCategory.CLAIM_UPDATE
-                                            }
-                                            AppNotification(
-                                                id = doc.id,
-                                                title = doc.getString("title") ?: "Report update",
-                                                body = doc.getString("body") ?: "",
-                                                timeLabel = formatRelativeNotifTime(doc.getTimestamp("createdAt")),
-                                                category = cat,
-                                                reportId = doc.getString("reportId"),
-                                                isUnread = !(doc.getBoolean("read") ?: false),
-                                                isOwnReportUpdate = doc.getBoolean("isOwnReportUpdate") ?: true,
-                                            )
-                                        }
-                                    }
-                                }
-
                             onDispose {
                                 userReg.remove()
                                 prefReg.remove()
-                                notifReg.remove()
                             }
                         }
                     }
@@ -332,67 +323,37 @@ class MainActivity : ComponentActivity() {
                             onNavigateTab = ::goToTab
                         )
 
-                        "notifications" -> {
-                            val fallbackNotifications = remember(homeState.allReports, activeUid, homeState.pendingSyncCount) {
-                                buildNotificationsFromReports(
-                                    allReports = homeState.allReports,
-                                    currentUserId = activeUid,
-                                    pendingSyncCount = homeState.pendingSyncCount
-                                )
-                            }
-                            val combined = remember(remoteNotifications, fallbackNotifications, readNotificationIds) {
-                                val source = if (remoteNotifications.isNotEmpty()) remoteNotifications else fallbackNotifications
-                                source.map { notif ->
-                                    if (notif.id in readNotificationIds) notif.copy(isUnread = false) else notif
+                        "notifications" -> NotificationsScreen(
+                            notifications = homeState.notifications,
+                            onBack = { screen = "home" },
+                            onNotificationClick = { clicked ->
+                                if (clicked.isUnread) {
+                                    homeVm.markNotificationRead(clicked.id)
                                 }
-                            }
-
-                            NotificationsScreen(
-                                notifications = combined,
-                                onBack = { screen = "home" },
-                                onNotificationClick = { clicked ->
-                                    readNotificationIds = readNotificationIds + clicked.id
-                                    if (activeUid.isNotBlank() && remoteNotifications.any { it.id == clicked.id }) {
-                                        firestore.collection("notifications").document(activeUid)
-                                            .collection("items").document(clicked.id)
-                                            .update("read", true)
-                                    }
-                                    val linkedId = clicked.reportId
-                                    if (!linkedId.isNullOrBlank()) {
-                                        val cached = homeState.allReports.find { it.id == linkedId }
-                                        if (cached != null) {
-                                            selectedReport = cached
-                                            screen = "report_detail"
-                                        } else {
-                                            scope.launch {
-                                                val fetched = reportRepo.getReportById(linkedId)
-                                                if (fetched != null) {
-                                                    selectedReport = fetched
-                                                    screen = "report_detail"
-                                                } else {
-                                                    screen = "home"
-                                                }
+                                val linkedId = clicked.reportId
+                                if (!linkedId.isNullOrBlank()) {
+                                    val cached = homeState.allReports.find { it.id == linkedId }
+                                    if (cached != null) {
+                                        selectedReport = cached
+                                        screen = "report_detail"
+                                    } else {
+                                        scope.launch {
+                                            val fetched = reportRepo.getReportById(linkedId)
+                                            if (fetched != null) {
+                                                selectedReport = fetched
+                                                screen = "report_detail"
+                                            } else {
+                                                screen = "home"
                                             }
                                         }
-                                    } else {
-                                        screen = "home"
                                     }
-                                },
-                                onMarkAllRead = {
-                                    readNotificationIds = readNotificationIds + combined.map { it.id }
-                                    if (activeUid.isNotBlank() && remoteNotifications.isNotEmpty()) {
-                                        val batch = firestore.batch()
-                                        remoteNotifications.filter { it.isUnread }.forEach { item ->
-                                            val ref = firestore.collection("notifications").document(activeUid)
-                                                .collection("items").document(item.id)
-                                            batch.update(ref, "read", true)
-                                        }
-                                        batch.commit()
-                                    }
-                                },
-                                onExploreNearby = { screen = "home" }
-                            )
-                        }
+                                } else {
+                                    screen = "home"
+                                }
+                            },
+                            onMarkAllRead = { homeVm.markAllNotificationsRead() },
+                            onExploreNearby = { screen = "home" }
+                        )
 
                         "report_detail" -> {
                             val activeReport = selectedReport?.let { sel ->
@@ -712,16 +673,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-}
 
-private fun formatRelativeNotifTime(timestamp: Timestamp?): String {
-    if (timestamp == null) return "Just now"
-    val diffMillis = System.currentTimeMillis() - timestamp.toDate().time
-    if (diffMillis < 60_000L) return "Just now"
-    val minutes = TimeUnit.MILLISECONDS.toMinutes(diffMillis)
-    if (minutes < 60) return "$minutes min ago"
-    val hours = TimeUnit.MILLISECONDS.toHours(diffMillis)
-    if (hours < 24) return "$hours h ago"
-    val days = TimeUnit.MILLISECONDS.toDays(diffMillis)
-    return "$days d ago"
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingDeepLinkReportId = intent.getStringExtra(AniMapMessagingService.EXTRA_REPORT_ID)
+    }
 }
