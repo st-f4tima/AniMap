@@ -688,12 +688,12 @@ private fun formatRelativeTime(timestamp: Timestamp?): String {
     val diffMillis = System.currentTimeMillis() - timestamp.toDate().time
     if (diffMillis < 60_000L) return "Just now"
 
-    val minutes = TimeUnit.MILLISECONDS.toMinutes(diffMillis)
+    val minutes = diffMillis / 60_000L
     if (minutes < 60) return "$minutes min ago"
 
-    val hours = TimeUnit.MILLISECONDS.toHours(diffMillis)
+    val hours = diffMillis / 3_600_000L
     if (hours < 24) return "$hours h ago"
 
-    val days = TimeUnit.MILLISECONDS.toDays(diffMillis)
+    val days = diffMillis / 86_400_000L
     return "$days d ago"
 }
