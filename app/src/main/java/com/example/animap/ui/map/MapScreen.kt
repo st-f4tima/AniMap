@@ -40,14 +40,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.NearMe
-import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +72,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -80,12 +84,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.animap.BuildConfig
 import com.example.animap.ui.components.AniMapBottomBar
 import com.example.animap.ui.components.BottomBarHeight
+import com.example.animap.ui.home.ReportThumbnail
 import com.example.animap.ui.onboarding.EnsureLocationReady
 import com.example.animap.ui.theme.BrandOrange
 import com.example.animap.ui.theme.BrandSand
 import com.example.animap.ui.theme.BrandTeal
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
+import com.example.animap.ui.theme.OutlineSoft
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -113,18 +119,14 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.roundToInt
-import com.example.animap.ui.home.ReportThumbnail
 
-/**
- * MapTiler key, read from local.properties (MAPTILER_KEY=...) via BuildConfig.
- * If it is empty the app falls back to the standard OpenStreetMap server.
- */
 private val MAPTILER_KEY: String = BuildConfig.MAPTILER_KEY
 
 private val TealDark = Color(0xFF4A9993)
 private val OrangeEdge = Color(0xFFC06F22)
 
-@SuppressLint("MissingPermission") // guarded by permissionGranted
+@OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("MissingPermission")
 @Composable
 fun MapScreen(
     onNavigateTab: (String) -> Unit,
@@ -139,6 +141,9 @@ fun MapScreen(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val fused = remember { LocationServices.getFusedLocationProviderClient(context) }
+
+    var showLegendSheet by remember { mutableStateOf(false) }
+    var activeCluster by remember { mutableStateOf<ClusterNode?>(null) }
 
     // ---------- Location permission + high-accuracy position ----------
     var permissionGranted by remember { mutableStateOf(context.hasLocationPermission()) }
@@ -165,7 +170,7 @@ fun MapScreen(
                     vm.onLocation(GeoPoint(loc.latitude, loc.longitude))
                 }
             } catch (_: SecurityException) {
-                // permission revoked mid-flight; keep the last known center
+                // Keep last known center
             }
         }
     }
@@ -186,20 +191,19 @@ fun MapScreen(
     val fitPaddingPx = with(density) { 28.dp.roundToPx() }
 
     var zoomRaw by remember { mutableDoubleStateOf(14.5) }
-    val zoomStep by remember { derivedStateOf { (zoomRaw * 2).roundToInt() } } // half-zoom steps
+    val zoomStep by remember { derivedStateOf { (zoomRaw * 2).roundToInt() } }
 
     val mapView = remember {
         configureOsmdroid(context)
         MapView(context).apply {
             setTileSource(buildTileSource())
             setMultiTouchControls(true)
-            isTilesScaledToDpi = true // readable labels, and 1 world pixel == 1 dp (used by clustering)
+            isTilesScaledToDpi = true
             minZoomLevel = 3.0
             maxZoomLevel = 19.0
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             controller.setZoom(14.5)
             controller.setCenter(state.center)
-            // Required OpenStreetMap attribution, kept above the bottom bar
             overlays.add(
                 CopyrightOverlay(context).apply {
                     setAlignBottom(true)
@@ -238,7 +242,6 @@ fun MapScreen(
         }
     }
 
-    // Fit the radius circle on screen (also used by the locate button)
     val fitRadius = {
         val s = vm.state.value
         val box = BoundingBox.fromGeoPoints(Polygon.pointsAsCircle(s.center, s.radiusKm * 1000.0))
@@ -254,11 +257,42 @@ fun MapScreen(
     LaunchedEffect(selected) { if (selected != null) lastSelected = selected }
     val sheetReport = selected ?: lastSelected
 
-    // The selected pin is drawn separately (bigger), so keep it out of the cluster set.
     val nodes = remember(visible, state.selectedId, zoomStep) {
         clusterReports(visible.filter { it.id != state.selectedId }, zoomStep / 2.0)
     }
     val trackedOverlays = remember { mutableListOf<Overlay>() }
+
+    LaunchedEffect(nodes, state.center, state.located, state.radiusKm, selected) {
+        syncOverlays(
+            map = mapView,
+            tracked = trackedOverlays,
+            center = state.center,
+            located = state.located,
+            radiusKm = state.radiusKm,
+            nodes = nodes,
+            selected = selected,
+            onMapTap = {
+                vm.select(null)
+                activeCluster = null
+            },
+            onClusterTap = { node ->
+                val isCoLocated = node.reports.all {
+                    distanceKm(node.position, it.position) < 0.015
+                }
+                if (mapView.zoomLevelDouble >= 18.0 || isCoLocated) {
+                    vm.select(null)
+                    activeCluster = node
+                } else {
+                    mapView.controller.animateTo(node.position, mapView.zoomLevelDouble + 2.0, 400L)
+                }
+            },
+            onReportTap = {
+                activeCluster = null
+                vm.select(it.id)
+            },
+        )
+        mapView.invalidate()
+    }
 
     Box(modifier.fillMaxSize()) {
 
@@ -266,23 +300,6 @@ fun MapScreen(
         AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
-            update = { map ->
-                syncOverlays(
-                    map = map,
-                    tracked = trackedOverlays,
-                    center = state.center,
-                    located = state.located,
-                    radiusKm = state.radiusKm,
-                    nodes = nodes,
-                    selected = selected,
-                    onMapTap = { vm.select(null) },
-                    onClusterTap = { node ->
-                        map.controller.animateTo(node.position, map.zoomLevelDouble + 2.0, 400L)
-                    },
-                    onReportTap = { vm.select(it.id) },
-                )
-                map.invalidate()
-            },
         )
 
         // ---------- Top overlay: search, chips, count + radius ----------
@@ -294,7 +311,12 @@ fun MapScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SearchBar(query = state.query, onQueryChange = vm::onQuery, onFilterClick = { /* TODO: filter sheet */ })
+            SearchBar(
+                query = state.query,
+                onQueryChange = vm::onQuery,
+                onClearQuery = { vm.onQuery("") },
+                onFilterClick = { showLegendSheet = true },
+            )
 
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -305,7 +327,10 @@ fun MapScreen(
                         label = f.label,
                         dot = f.kind?.color(),
                         selected = state.filter == f,
-                        onClick = { vm.onFilter(f) },
+                        onClick = {
+                            activeCluster = null
+                            vm.onFilter(f)
+                        },
                     )
                 }
             }
@@ -317,7 +342,7 @@ fun MapScreen(
             }
         }
 
-        // ---------- Locate button + preview sheet (sit just above the nav bar) ----------
+        // ---------- Locate button + preview sheet ----------
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -352,11 +377,13 @@ fun MapScreen(
                 exit = slideOutVertically { it } + fadeOut(),
             ) {
                 sheetReport?.let { report ->
+                    val navTarget = state.selectedExactPoint ?: report.position
                     ReportPreviewSheet(
                         report = report,
-                        distanceKm = distanceKm(state.center, report.position),
+                        distanceKm = distanceKm(state.center, navTarget),
+                        hasExactPin = state.selectedExactPoint != null,
                         onViewDetails = { onViewDetails(report.id) },
-                        onDirections = { openDirections(context, report.position) },
+                        onDirections = { openDirections(context, navTarget) },
                     )
                 }
             }
@@ -367,9 +394,41 @@ fun MapScreen(
             selected = "Map",
             onNavigate = onNavigateTab,
             onReport = onOpenReportForm,
-            tasksBadge = tasksBadge,
+            tasksBadge = maxOf(tasksBadge, state.myTasksCount),
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        if (showLegendSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showLegendSheet = false },
+                containerColor = MaterialTheme.colorScheme.surface,
+            ) {
+                MapLegendSheetContent(
+                    activeFilter = state.filter,
+                    onSelectFilter = {
+                        activeCluster = null
+                        vm.onFilter(it)
+                        showLegendSheet = false
+                    },
+                )
+            }
+        }
+
+        activeCluster?.let { cluster ->
+            ModalBottomSheet(
+                onDismissRequest = { activeCluster = null },
+                containerColor = MaterialTheme.colorScheme.surface,
+            ) {
+                ClusterReportsSheetContent(
+                    reports = cluster.reports,
+                    userCenter = state.center,
+                    onSelectReport = { report ->
+                        activeCluster = null
+                        vm.select(report.id)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -388,19 +447,15 @@ private fun buildTileSource(): ITileSource =
         TileSourceFactory.MAPNIK
     }
 
-/** Must run before the first MapView is created. */
 private fun configureOsmdroid(context: Context) {
     Configuration.getInstance().apply {
         load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-        // OSM tile servers require a unique, descriptive user agent with a contact
         userAgentValue = "AniMap/1.0 (student project; ${BuildConfig.CONTACT_EMAIL})"
-        // cache inside the app's cache dir: no storage permission needed
         osmdroidBasePath = File(context.cacheDir, "osmdroid_v2")
         osmdroidTileCache = File(context.cacheDir, "osmdroid_v2/tiles")
     }
 }
 
-/** Rebuilds everything drawn on top of the tiles (circle, user dot, pins, clusters). */
 private fun syncOverlays(
     map: MapView,
     tracked: MutableList<Overlay>,
@@ -423,7 +478,6 @@ private fun syncOverlays(
         map.overlays.add(o)
     }
 
-    // Tap on empty map -> close the preview sheet (lowest, so markers win)
     add(
         MapEventsOverlay(object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
@@ -458,14 +512,13 @@ private fun syncOverlays(
             )
 
             is ClusterNode -> add(
-                iconMarker(map, MapIcons.cluster(ctx, node.reports.size), node.position) {
+                iconMarker(map, MapIcons.cluster(ctx, node.reports.size, node.highestKind), node.position) {
                     onClusterTap(node)
                 }
             )
         }
     }
 
-    // Selected pin last = drawn on top
     selected?.let {
         add(iconMarker(map, MapIcons.pin(ctx, it.kind, selected = true), it.position, onClick = null))
     }
@@ -480,14 +533,12 @@ private fun iconMarker(
     position = at
     this.icon = BitmapDrawable(map.resources, icon.bitmap)
     setAnchor(icon.anchorX, icon.anchorY)
-    // Returning true consumes the tap so osmdroid's default info window never opens
     setOnMarkerClickListener { _, _ ->
         onClick?.invoke()
         true
     }
 }
 
-/** Dashed teal circle. A custom overlay so taps inside the circle still reach the map. */
 private class RadiusCircleOverlay(
     private val center: GeoPoint,
     private val radiusMeters: Double,
@@ -520,12 +571,14 @@ private class RadiusCircleOverlay(
     }
 }
 
-// =====================================================================
 // UI pieces
-// =====================================================================
-
 @Composable
-private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFilterClick: () -> Unit) {
+private fun SearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onFilterClick: () -> Unit,
+) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
@@ -550,14 +603,34 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFilterCl
                 decorationBox = { inner ->
                     if (query.isEmpty()) {
                         Text(
-                            "Search area or animal",
+                            "Search condition, status, or animal",
                             style = MaterialTheme.typography.bodyLarge,
                             color = InkBrownSoft,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     inner()
                 },
             )
+            if (query.isNotEmpty()) {
+                Surface(
+                    onClick = onClearQuery,
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.Close,
+                            contentDescription = "Clear search",
+                            tint = InkBrownSoft,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+            }
             Surface(
                 onClick = onFilterClick,
                 shape = CircleShape,
@@ -565,7 +638,158 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFilterCl
                 modifier = Modifier.size(44.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Tune, contentDescription = "Filters", tint = InkBrown)
+                    Icon(Icons.Outlined.Tune, contentDescription = "Pin legend", tint = InkBrown)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClusterReportsSheetContent(
+    reports: List<MapReport>,
+    userCenter: GeoPoint,
+    onSelectReport: (MapReport) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "${reports.size} reports in this area",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = InkBrown,
+        )
+        Text(
+            text = "Select a report to preview its location or open full details.",
+            style = MaterialTheme.typography.bodySmall,
+            color = InkBrownSoft,
+        )
+
+        reports.forEach { report ->
+            Surface(
+                onClick = { onSelectReport(report) },
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFFFFDF9),
+                border = BorderStroke(1.dp, OutlineSoft),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ReportThumbnail(
+                        photoUrl = report.photoUrl,
+                        animal = report.animal,
+                        isInjured = report.kind == PinKind.CRITICAL,
+                        modifier = Modifier.size(56.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = report.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = InkBrown,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            KindChip(report.kind)
+                            StatusChip(report.status)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${formatKm(distanceKm(userCenter, report.position))} · ${timeAgo(report.createdAtMillis)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkBrownSoft,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MapLegendSheetContent(
+    activeFilter: MapFilter,
+    onSelectFilter: (MapFilter) -> Unit,
+) {
+    val legendItems = listOf(
+        Triple(PinKind.CRITICAL, "Critical", "Life-threatening injury or severe distress"),
+        Triple(PinKind.URGENT, "High / Urgent", "Needs timely rescue or medical attention"),
+        Triple(PinKind.MODERATE, "Moderate / Low", "Stray or lost animal needing food or check-in"),
+        Triple(PinKind.UNVERIFIED, "Unverified", "Severity not specified yet"),
+        Triple(PinKind.RESOLVED, "Resolved", "Fed, treated, or rescued by a volunteer"),
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "Map Pin Guide",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = InkBrown,
+        )
+        Text(
+            text = "Tap any category to filter pins on the map. Public pins show an approximate area until you claim a task.",
+            style = MaterialTheme.typography.bodySmall,
+            color = InkBrownSoft,
+        )
+
+        legendItems.forEach { (kind, title, desc) ->
+            val targetFilter = MapFilter.entries.firstOrNull { it.kind == kind } ?: MapFilter.ALL
+            val isSelected = activeFilter == targetFilter
+            Surface(
+                onClick = { onSelectFilter(targetFilter) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (isSelected) BrandSand.copy(alpha = 0.55f) else Color(0xFFFFFDF9),
+                border = BorderStroke(1.dp, if (isSelected) BrandOrange else OutlineSoft),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = kind.color(),
+                        border = if (kind == PinKind.UNVERIFIED) BorderStroke(1.5.dp, InkBrown) else null,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = kind.glyph(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = kind.onColor(),
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = InkBrown,
+                        )
+                        Text(
+                            text = desc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkBrownSoft,
+                        )
+                    }
                 }
             }
         }
@@ -596,7 +820,7 @@ private fun FilterChip(label: String, dot: Color?, selected: Boolean, onClick: (
                 label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = InkBrown,
+                color = if (selected) Color.White else InkBrown,
             )
         }
     }
@@ -641,7 +865,7 @@ private fun RadiusToggle(selectedKm: Int, onSelect: (Int) -> Unit) {
                         "$km km",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = InkBrown,
+                        color = if (isSelected) Color.White else InkBrown,
                     )
                 }
             }
@@ -672,6 +896,7 @@ private fun RoundIconButton(
 private fun ReportPreviewSheet(
     report: MapReport,
     distanceKm: Double,
+    hasExactPin: Boolean,
     onViewDetails: () -> Unit,
     onDirections: () -> Unit,
 ) {
@@ -681,7 +906,6 @@ private fun ReportPreviewSheet(
         shadowElevation = 10.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        // Extra bottom padding keeps the buttons clear of the raised Report button.
         Column(
             Modifier.padding(
                 start = 16.dp,
@@ -710,12 +934,14 @@ private fun ReportPreviewSheet(
 
                 Spacer(Modifier.width(14.dp))
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         report.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = InkBrown,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
 
                     Spacer(Modifier.height(8.dp))
@@ -727,8 +953,9 @@ private fun ReportPreviewSheet(
 
                     Spacer(Modifier.height(6.dp))
 
+                    val areaSuffix = if (hasExactPin) " · Exact pin" else " · Approx. area"
                     Text(
-                        "${formatKm(distanceKm)} · ${timeAgo(report.createdAtMillis)}",
+                        "${formatKm(distanceKm)} · ${timeAgo(report.createdAtMillis)}$areaSuffix",
                         style = MaterialTheme.typography.bodySmall,
                         color = InkBrownSoft,
                     )
@@ -802,7 +1029,6 @@ private fun StatusChip(status: String) {
     }
 }
 
-/** Orange pill with a darker ledge, same look as the auth buttons. */
 @Composable
 private fun ChunkyButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val pill = RoundedCornerShape(50)
@@ -825,16 +1051,14 @@ private fun ChunkyButton(text: String, onClick: () -> Unit, modifier: Modifier =
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium, color = InkBrown)
+            Text(text, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium, color = Color.White)
         }
     }
 }
 
-// =====================================================================
 // Helpers
-// =====================================================================
 
-private fun formatKm(km: Double): String = String.format(Locale.getDefault(), "%.1f km", km)
+private fun formatKm(km: Double): String = String.format(Locale.US, "%.1f km", km)
 
 private fun Context.hasLocationPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -857,7 +1081,7 @@ private fun openDirections(context: Context, to: GeoPoint) {
         try {
             context.startActivity(fallback)
         } catch (_: Exception) {
-            // no maps app installed; nothing else to do
+            // No maps app installed
         }
     }
 }

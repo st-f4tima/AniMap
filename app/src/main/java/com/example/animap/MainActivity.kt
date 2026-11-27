@@ -637,6 +637,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         "map" -> MapScreen(
+                            tasksBadge = homeState.myTasksCount,
                             onNavigateTab = ::goToTab,
                             onOpenReportForm = { screen = "report" },
                             onViewDetails = { reportId ->

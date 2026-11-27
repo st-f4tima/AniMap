@@ -31,19 +31,13 @@ fun PinKind.glyph(): String = when (this) {
     PinKind.RESOLVED -> "✓"
 }
 
-/** Text color that stays readable on top of the pin color. */
 fun PinKind.onColor(): Color = when (this) {
     PinKind.MODERATE, PinKind.UNVERIFIED -> InkBrown
     else -> Color.White
 }
 
-/** A marker bitmap plus the point of the bitmap that sits on the map coordinate. */
 class MapIcon(val bitmap: Bitmap, val anchorX: Float, val anchorY: Float)
 
-/**
- * osmdroid markers need bitmaps/drawables (not composables), so the pins from the design
- * are drawn with the Android Canvas here and cached.
- */
 object MapIcons {
     private val cache = HashMap<String, MapIcon>()
 
@@ -52,9 +46,9 @@ object MapIcons {
             drawPin(context.resources.displayMetrics.density, kind, selected)
         }
 
-    fun cluster(context: Context, count: Int): MapIcon =
-        cache.getOrPut("cluster-$count") {
-            drawCluster(context.resources.displayMetrics.density, count)
+    fun cluster(context: Context, count: Int, highestKind: PinKind = PinKind.MODERATE): MapIcon =
+        cache.getOrPut("cluster-$count-${highestKind.name}") {
+            drawCluster(context.resources.displayMetrics.density, count, highestKind)
         }
 
     fun userDot(context: Context): MapIcon =
@@ -64,9 +58,9 @@ object MapIcons {
 
     private fun drawPin(d: Float, kind: PinKind, selected: Boolean): MapIcon {
         val scale = if (selected) 1.3f else 1f
-        val w = 36f * scale * d          // head diameter
+        val w = 36f * scale * d
         val r = w / 2f
-        val bodyH = 46f * scale * d      // head + tip
+        val bodyH = 46f * scale * d
         val pad = 4f * d
         val shadowHalf = 3.5f * d
 
@@ -136,21 +130,28 @@ object MapIcons {
         return MapIcon(bmp, anchorX = 0.5f, anchorY = tipY / height)
     }
 
-    private fun drawCluster(d: Float, count: Int): MapIcon {
-        val size = (44f * d).toInt()
+    private fun drawCluster(d: Float, count: Int, highestKind: PinKind): MapIcon {
+        val size = (46f * d).toInt()
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val c = size / 2f
-        val r = 19f * d
+        val r = 19.5f * d
+
+        val ringColor = when (highestKind) {
+            PinKind.CRITICAL -> ErrorRed.toArgb()
+            PinKind.URGENT -> BrandOrange.toArgb()
+            PinKind.RESOLVED -> BrandTeal.toArgb()
+            else -> InkBrown.toArgb()
+        }
 
         canvas.drawCircle(c, c + 1.5f * d, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26000000 })
         canvas.drawCircle(c, c, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.White.toArgb() })
         canvas.drawCircle(
-            c, c, r - 1f * d,
+            c, c, r - 1.2f * d,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 2.2f * d
-                color = InkBrown.toArgb()
+                strokeWidth = 2.6f * d
+                color = ringColor
             },
         )
         canvas.drawCenteredText(count.toString(), c, c, textPaint(InkBrown.toArgb(), 15.5f * d))
