@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,12 +26,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.animap.data.repository.ReportRepository
 import com.example.animap.ui.components.AniMapBottomBar
 import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.theme.*
+import com.google.firebase.auth.FirebaseAuth
+import java.util.Locale
 
 enum class UserRole(val label: String) {
     REPORTER("Reporter"),
@@ -38,38 +44,86 @@ enum class UserRole(val label: String) {
 }
 
 data class ProfileUiState(
-    val fullName: String = "Ana Reyes",
-    val email: String = "ana@example.com",
-    val reportsCount: Int = 12,
-    val rescuesCount: Int = 5,
-    val activeTasksCount: Int = 2,
-    val role: UserRole = UserRole.VOLUNTEER,
-    val alertRadiusKm: Int = 2,
+    val fullName: String = "",
+    val email: String = "",
+    val reportsCount: Int = 0,
+    val rescuesCount: Int = 0,
+    val activeTasksCount: Int = 0,
+    val role: UserRole = UserRole.REPORTER,
+    val alertRadiusKm: Int = ReportRepository.FIXED_ALERT_RADIUS_KM,
     val criticalAlertsOnly: Boolean = false,
     val updatesOnMyReports: Boolean = true,
     val approximateLocationPublic: Boolean = true,
-    val pendingSyncCount: Int = 1,
-    val lastSyncedLabel: String = "Synced 2m ago"
+    val pendingSyncCount: Int = 0,
+    val lastSyncedLabel: String = "Up to date"
 )
+
+private val CompletedTaskStatuses = setOf("FED", "TREATED", "RESCUED", "RESOLVED")
 
 @Composable
 fun ProfileScreen(
     state: ProfileUiState = ProfileUiState(),
     onOpenEditProfile: () -> Unit = {},
     onOpenAlertsPrivacy: () -> Unit = {},
+    onPreferencesLoaded: (ProfileUiState) -> Unit = {},
     onRoleChanged: (UserRole) -> Unit = {},
     onSyncNow: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenReportForm: () -> Unit = {},
     onNavigateTab: (String) -> Unit = {}
 ) {
-    val initials = remember(state.fullName) {
-        state.fullName
+    val context = LocalContext.current
+    val repository = remember(context) { ReportRepository(context.applicationContext) }
+    val currentUid = remember { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }
+
+    val savedPrefs by remember(repository, currentUid) {
+        repository.observeUserPreferences(currentUid)
+    }.collectAsStateWithLifecycle(initialValue = null)
+
+    val myReports by remember(repository, currentUid) {
+        repository.observeMyReports(currentUid)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val myTasks by remember(repository, currentUid) {
+        repository.observeMyTasks(currentUid)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    LaunchedEffect(savedPrefs) {
+        val prefs = savedPrefs ?: return@LaunchedEffect
+        val synced = state.copy(
+            alertRadiusKm = ReportRepository.FIXED_ALERT_RADIUS_KM,
+            criticalAlertsOnly = prefs.criticalAlertsOnly,
+            updatesOnMyReports = prefs.updatesOnMyReports,
+            approximateLocationPublic = prefs.approximateLocationPublic,
+        )
+        if (synced != state) {
+            onPreferencesLoaded(synced)
+        }
+    }
+
+    val effectiveApproxPin = savedPrefs?.approximateLocationPublic ?: state.approximateLocationPublic
+    val reportsCount = if (currentUid.isNotBlank()) myReports.size else state.reportsCount
+    val rescuesCount = if (currentUid.isNotBlank()) {
+        myTasks.count { it.status.uppercase(Locale.US) in CompletedTaskStatuses }
+    } else {
+        state.rescuesCount
+    }
+    val activeTasksCount = if (currentUid.isNotBlank()) {
+        myTasks.count { it.status.uppercase(Locale.US) !in CompletedTaskStatuses }
+    } else {
+        state.activeTasksCount
+    }
+
+    val displayName = state.fullName.ifBlank { "Community Member" }
+    val displayEmail = state.email.ifBlank { "Guest account" }
+
+    val initials = remember(displayName) {
+        displayName
             .split(" ")
             .take(2)
             .mapNotNull { it.firstOrNull()?.uppercase() }
             .joinToString("")
-            .ifEmpty { "AR" }
+            .ifEmpty { "AM" }
     }
 
     Scaffold(
@@ -79,7 +133,7 @@ fun ProfileScreen(
                 selected = "Profile",
                 onNavigate = onNavigateTab,
                 onReport = onOpenReportForm,
-                tasksBadge = state.activeTasksCount
+                tasksBadge = activeTasksCount
             )
         }
     ) { innerPadding ->
@@ -94,11 +148,16 @@ fun ProfileScreen(
         ) {
             // 1. Hero Identity Card -> Opens EditProfileScreen
             ProfileHeroCard(
-                fullName = state.fullName,
-                email = state.email,
+                fullName = displayName,
+                email = displayEmail,
                 initials = initials,
-                alertRadiusKm = state.alertRadiusKm,
-                onEditClick = onOpenEditProfile
+                role = state.role,
+                alertRadiusKm = ReportRepository.FIXED_ALERT_RADIUS_KM,
+                onEditClick = onOpenEditProfile,
+                onToggleRole = {
+                    val nextRole = if (state.role == UserRole.VOLUNTEER) UserRole.REPORTER else UserRole.VOLUNTEER
+                    onRoleChanged(nextRole)
+                }
             )
 
             // 2. Bento Impact Stats Row
@@ -107,7 +166,7 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 BentoStatTile(
-                    value = "${state.reportsCount}",
+                    value = "$reportsCount",
                     label = "Reports",
                     icon = Icons.Outlined.Campaign,
                     accentBg = BrandYellow.copy(alpha = 0.28f),
@@ -115,7 +174,7 @@ fun ProfileScreen(
                     modifier = Modifier.weight(1f)
                 )
                 BentoStatTile(
-                    value = "${state.rescuesCount}",
+                    value = "$rescuesCount",
                     label = "Rescues",
                     icon = Icons.Rounded.FavoriteBorder,
                     accentBg = BrandTeal.copy(alpha = 0.28f),
@@ -123,7 +182,7 @@ fun ProfileScreen(
                     modifier = Modifier.weight(1f)
                 )
                 BentoStatTile(
-                    value = "${state.activeTasksCount}",
+                    value = "$activeTasksCount",
                     label = "Active",
                     icon = Icons.Rounded.Pets,
                     accentBg = BrandOrange.copy(alpha = 0.22f),
@@ -226,7 +285,7 @@ fun ProfileScreen(
                                 color = InkBrown
                             )
                             Text(
-                                text = "${state.alertRadiusKm} km radius · ${if (state.approximateLocationPublic) "Approximate pin" else "Exact pin"}",
+                                text = "${ReportRepository.FIXED_ALERT_RADIUS_KM} km zone · ${if (effectiveApproxPin) "Approximate pin" else "Exact pin"}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = InkBrownSoft
                             )
@@ -282,8 +341,10 @@ private fun ProfileHeroCard(
     fullName: String,
     email: String,
     initials: String,
+    role: UserRole,
     alertRadiusKm: Int,
-    onEditClick: () -> Unit
+    onEditClick: () -> Unit,
+    onToggleRole: () -> Unit
 ) {
     Surface(
         onClick = onEditClick,
@@ -393,6 +454,7 @@ private fun ProfileHeroCard(
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Surface(
+                    onClick = onToggleRole,
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
                     shape = CircleShape
                 ) {
@@ -402,16 +464,22 @@ private fun ProfileHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.FavoriteBorder,
+                            imageVector = if (role == UserRole.VOLUNTEER) Icons.Rounded.FavoriteBorder else Icons.Outlined.PhotoCamera,
                             contentDescription = null,
                             tint = Color(0xFF176661),
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Animal Rescuer · $alertRadiusKm km zone",
+                            text = "${role.label} · $alertRadiusKm km zone",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF176661)
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.SwapHoriz,
+                            contentDescription = "Switch role",
+                            tint = Color(0xFF176661),
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }

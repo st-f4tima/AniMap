@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.animap.data.remote.SupabaseProvider
+import com.example.animap.data.repository.ReportRepository
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -22,6 +23,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.util.Date
+import java.util.Locale
 
 class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -96,6 +98,8 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
             "photoUrl" to photoUrl,
             "status" to "REPORTED",
             "claimedBy" to null,
+            "claimedByName" to null,
+            "claimedAt" to null,
             "shareFirstName" to r.shareFirstName,
             "reporterFirstName" to if (r.shareFirstName) r.reporterFirstName else null,
             "createdAt" to Timestamp(Date(r.createdAt)),
@@ -108,11 +112,35 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
             "accuracyM" to r.accuracyM?.toDouble(),
             "addressNote" to r.addressNote,
         )
+        val historyDoc = hashMapOf<String, Any?>(
+            "action" to "REPORTED",
+            "actorUid" to uid,
+            "actorName" to if (r.shareFirstName) r.reporterFirstName else null,
+            "note" to "Report submitted",
+            "createdAt" to Timestamp(Date(r.createdAt)),
+        )
         db.batch()
             .set(reportRef, publicDoc)
             .set(reportRef.collection("private").document("exact"), privateDoc)
+            .set(reportRef.collection("history").document("initial"), historyDoc)
             .commit()
             .await()
+
+        // 3) Fan out CRITICAL_NEARBY notifications + FCM push entries to nearby users
+        if (r.severity.name.equals("CRITICAL", ignoreCase = true)) {
+            val condLabel = r.condition.name.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
+            val animalLabel = r.animal.name.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
+            val title = listOf(condLabel, animalLabel).filter { it.isNotBlank() }.joinToString(" ")
+                .ifBlank { "Critical animal report" }
+
+            ReportRepository(applicationContext, db).notifyNearbyUsersOfCriticalReport(
+                reportId = r.id,
+                reporterUid = uid,
+                reportTitle = title,
+                approxLat = approxLat,
+                approxLng = approxLng,
+            )
+        }
     }
 
     private fun isRetryable(e: Exception): Boolean = when (e) {

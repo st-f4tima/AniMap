@@ -7,6 +7,8 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,11 +22,20 @@ enum class Role(val value: String) {
     REPORTER("reporter"), VOLUNTEER("volunteer");
 
     companion object {
-        fun from(value: String?) = entries.firstOrNull { it.value == value } ?: REPORTER
+        fun from(value: String?) = entries.firstOrNull { it.value.equals(value, ignoreCase = true) } ?: REPORTER
     }
 }
 
+data class UserProfileData(
+    val uid: String = "",
+    val displayName: String = "",
+    val email: String = "",
+    val role: Role = Role.REPORTER,
+    val isGuest: Boolean = false,
+)
+
 data class AuthUiState(
+    val displayName: String = "",
     val email: String = "",
     val password: String = "",
     val role: Role = Role.REPORTER,
@@ -32,10 +43,10 @@ data class AuthUiState(
     val submitted: Boolean = false,
     val loading: Boolean = false,
     val errorMessage: String? = null,
-    val infoMessage: String? = null,   // e.g. "Reset link sent"
+    val infoMessage: String? = null,
     val signedIn: Boolean = false,
+    val loadedProfile: UserProfileData? = null,
 ) {
-    // Sign-up rules (min length applies to NEW passwords only)
     val passwordError: Boolean
         get() = (password.isNotEmpty() || submitted) && password.length < MIN_PASSWORD
     val emailError: Boolean
@@ -52,15 +63,14 @@ class AuthViewModel(
     private val _state = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
+    fun onDisplayName(v: String) = _state.update { it.copy(displayName = v, errorMessage = null) }
     fun onEmail(v: String) = _state.update { it.copy(email = v.trim(), errorMessage = null, infoMessage = null) }
     fun onPassword(v: String) = _state.update { it.copy(password = v, errorMessage = null) }
     fun onRole(r: Role) = _state.update { it.copy(role = r) }
     fun togglePassword() = _state.update { it.copy(showPassword = !it.showPassword) }
 
-    /** Call when switching between Sign up / Log in so errors and "submitted" don't leak across. */
-    fun resetForm() = _state.update { AuthUiState(role = it.role) }
+    fun resetForm() = _state.update { AuthUiState(role = it.role, loadedProfile = it.loadedProfile) }
 
-    /** Call right after navigating away on success, so the flag doesn't auto-navigate next time. */
     fun consumeSignedIn() = _state.update { it.copy(signedIn = false, password = "") }
 
     // ---------------- Sign up (also upgrades a guest) ----------------
@@ -74,15 +84,28 @@ class AuthViewModel(
             try {
                 val current = auth.currentUser
                 val user = if (current != null && current.isAnonymous) {
-                    // Keeps the same uid, so the guest's earlier reports stay attached.
                     val cred = EmailAuthProvider.getCredential(s.email, s.password)
                     current.linkWithCredential(cred).await().user!!
                 } else {
                     auth.createUserWithEmailAndPassword(s.email, s.password).await().user!!
                 }
 
-                db.collection("users").document(user.uid).set(
+                val resolvedName = s.displayName.trim().ifBlank {
+                    s.email.substringBefore("@")
+                        .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                        .ifBlank { "Community Member" }
+                }
+
+                user.updateProfile(
+                    UserProfileChangeRequest.Builder()
+                        .setDisplayName(resolvedName)
+                        .build()
+                ).await()
+
+                val userRef = db.collection("users").document(user.uid)
+                userRef.set(
                     mapOf(
+                        "displayName" to resolvedName,
                         "email" to s.email,
                         "role" to s.role.value,
                         "isGuest" to false,
@@ -90,7 +113,26 @@ class AuthViewModel(
                     ),
                     SetOptions.merge(),
                 ).await()
-                _state.update { it.copy(loading = false, signedIn = true) }
+
+                userRef.collection("preferences").document("settings").set(
+                    mapOf(
+                        "alertRadiusKm" to 2,
+                        "criticalAlertsOnly" to false,
+                        "updatesOnMyReports" to true,
+                        "approximateLocationPublic" to true,
+                    ),
+                    SetOptions.merge(),
+                ).await()
+
+                val profile = loadUserProfile(user, fallbackRole = s.role, fallbackName = resolvedName)
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        role = profile.role,
+                        loadedProfile = profile,
+                        signedIn = true,
+                    )
+                }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, errorMessage = friendly(e)) }
             }
@@ -101,21 +143,21 @@ class AuthViewModel(
     fun logIn() {
         _state.update { it.copy(submitted = true) }
         val s = _state.value
-        // No min-length check here: older accounts may have shorter passwords.
         if (s.emailError || s.password.isEmpty()) return
 
         viewModelScope.launch {
             _state.update { it.copy(loading = true, errorMessage = null) }
             try {
                 val user = auth.signInWithEmailAndPassword(s.email, s.password).await().user!!
-
-                // Load role so the app can route Reporter vs Volunteer.
-                val role = try {
-                    Role.from(db.collection("users").document(user.uid).get().await().getString("role"))
-                } catch (_: Exception) {
-                    Role.REPORTER // don't block login if the profile read fails
+                val profile = loadUserProfile(user)
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        role = profile.role,
+                        loadedProfile = profile,
+                        signedIn = true,
+                    )
                 }
-                _state.update { it.copy(loading = false, role = role, signedIn = true) }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, errorMessage = friendly(e)) }
             }
@@ -133,7 +175,6 @@ class AuthViewModel(
             _state.update { it.copy(loading = true, errorMessage = null, infoMessage = null) }
             try {
                 auth.sendPasswordResetEmail(email).await()
-                // Generic wording: don't reveal whether the email has an account.
                 _state.update {
                     it.copy(loading = false, infoMessage = "If that email has an account, a reset link is on its way.")
                 }
@@ -149,17 +190,67 @@ class AuthViewModel(
             _state.update { it.copy(loading = true, errorMessage = null) }
             try {
                 val result = auth.signInAnonymously().await()
-                db.collection("users").document(result.user!!.uid).set(
+                val user = result.user!!
+                db.collection("users").document(user.uid).set(
                     mapOf(
+                        "displayName" to "Guest Reporter",
+                        "email" to "",
                         "role" to Role.REPORTER.value,
                         "isGuest" to true,
                         "createdAt" to Timestamp.now(),
-                    )
+                    ),
+                    SetOptions.merge(),
                 ).await()
-                _state.update { it.copy(loading = false, role = Role.REPORTER, signedIn = true) }
+
+                val profile = loadUserProfile(user, fallbackRole = Role.REPORTER, fallbackName = "Guest Reporter")
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        role = profile.role,
+                        loadedProfile = profile,
+                        signedIn = true,
+                    )
+                }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, errorMessage = friendly(e)) }
             }
+        }
+    }
+
+    private suspend fun loadUserProfile(
+        user: FirebaseUser,
+        fallbackRole: Role = Role.REPORTER,
+        fallbackName: String = "",
+    ): UserProfileData {
+        return try {
+            val snap = db.collection("users").document(user.uid).get().await()
+            val name = snap.getString("displayName")?.takeIf { it.isNotBlank() }
+                ?: snap.getString("fullName")?.takeIf { it.isNotBlank() }
+                ?: user.displayName?.takeIf { it.isNotBlank() }
+                ?: fallbackName.ifBlank {
+                    user.email?.substringBefore("@")
+                        ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                        ?: "Community Member"
+                }
+            val email = snap.getString("email")?.takeIf { it.isNotBlank() } ?: user.email.orEmpty()
+            val role = if (snap.exists()) Role.from(snap.getString("role")) else fallbackRole
+            val isGuest = snap.getBoolean("isGuest") ?: user.isAnonymous
+
+            UserProfileData(
+                uid = user.uid,
+                displayName = name,
+                email = email,
+                role = role,
+                isGuest = isGuest,
+            )
+        } catch (_: Exception) {
+            UserProfileData(
+                uid = user.uid,
+                displayName = user.displayName?.takeIf { it.isNotBlank() } ?: fallbackName.ifBlank { "Community Member" },
+                email = user.email.orEmpty(),
+                role = fallbackRole,
+                isGuest = user.isAnonymous,
+            )
         }
     }
 

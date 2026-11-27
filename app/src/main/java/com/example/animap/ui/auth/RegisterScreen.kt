@@ -21,6 +21,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -30,7 +31,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-// ---- Palette (sampled from the design) ----
 private val Cream = Color(0xFFFCF5EE)
 private val Sand = Color(0xFFF3E6D6)
 private val SandBorder = Color(0xFFE3D2BB)
@@ -91,6 +91,18 @@ fun RegisterScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+        FieldLabel("Your name")
+        AuthField(
+            value = s.displayName,
+            onValueChange = vm::onDisplayName,
+            placeholder = "Enter your name",
+            leading = Icons.Outlined.Person,
+            isError = false,
+            keyboardType = KeyboardType.Text,
+            capitalization = KeyboardCapitalization.Words,
+        )
+
+        Spacer(Modifier.height(16.dp))
         FieldLabel("Email")
         AuthField(
             value = s.email, onValueChange = vm::onEmail,
@@ -234,6 +246,7 @@ private fun AuthField(
     leading: ImageVector,
     isError: Boolean,
     keyboardType: KeyboardType,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -251,7 +264,10 @@ private fun AuthField(
         leadingIcon = { Icon(leading, null, tint = Muted) },
         trailingIcon = trailing,
         visualTransformation = visualTransformation,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            capitalization = capitalization,
+        ),
         shape = RoundedCornerShape(16.dp),
         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, color = Ink),
         colors = OutlinedTextFieldDefaults.colors(
@@ -268,7 +284,6 @@ private fun AuthField(
     )
 }
 
-/** Pill button with a darker "ledge" underneath, like the design. */
 @Composable
 private fun ChunkyButton(
     text: String, color: Color, edge: Color,

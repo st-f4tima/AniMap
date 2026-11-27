@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NearMe
@@ -30,11 +31,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.animap.data.model.Report
+import com.example.animap.data.repository.ReportHistoryEntry
 import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.home.ReportThumbnail
 import com.example.animap.ui.theme.*
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -57,6 +60,8 @@ fun ReportDetailScreen(
     currentUserId: String,
     claimedByName: String? = null,
     exactAddress: String? = null,
+    history: List<ReportHistoryEntry> = emptyList(),
+    actionError: String? = null,
     onBack: () -> Unit = {},
     onShare: () -> Unit = {},
     onClaimTask: (Report) -> Unit = {},
@@ -68,6 +73,9 @@ fun ReportDetailScreen(
     val isClaimedByYou = !report.claimedById.isNullOrBlank() && report.claimedById == currentUserId && !isOwnReport
     val isClaimedByOther = !report.claimedById.isNullOrBlank() && report.claimedById != currentUserId
     val isUnclaimed = report.claimedById.isNullOrBlank()
+    val isCompleted = remember(report.status) {
+        report.status.uppercase(Locale.US) in setOf("FED", "TREATED", "RESCUED", "RESOLVED")
+    }
 
     val reporterDisplayName = remember(report.reporterFirstName, report.shareFirstName, isOwnReport) {
         when {
@@ -84,15 +92,24 @@ fun ReportDetailScreen(
 
     val resolvedAddress = remember(exactAddress, report.lat, report.lng) {
         exactAddress?.takeIf { it.isNotBlank() }
-            ?: String.format(Locale.US, "Pinned coordinates (%.4f, %.4f)", report.lat, report.lng)
+            ?: String.format(Locale.US, "Approximate area (%.4f, %.4f)", report.lat, report.lng)
     }
 
     var selectedAction by remember { mutableStateOf(ResolutionAction.FED) }
     var noteInput by remember { mutableStateOf("") }
 
-    val timelineSteps = remember(report, isClaimedByYou, isClaimedByOther, isUnclaimed, reporterDisplayName, claimedByName) {
-        buildTimelineFromReport(
+    val timelineSteps = remember(
+        report,
+        history,
+        isClaimedByYou,
+        isClaimedByOther,
+        isUnclaimed,
+        reporterDisplayName,
+        claimedByName
+    ) {
+        buildTimelineFromHistory(
             report = report,
+            history = history,
             reporterName = reporterDisplayName,
             volunteerName = if (isClaimedByYou) "You" else (claimedByName ?: "Volunteer"),
             isUnclaimed = isUnclaimed
@@ -103,6 +120,8 @@ fun ReportDetailScreen(
         containerColor = Cream,
         bottomBar = {
             DetailBottomBar(
+                isCompleted = isCompleted,
+                completedStatusLabel = report.statusLabel,
                 isOwnReport = isOwnReport,
                 isClaimedByYou = isClaimedByYou,
                 isClaimedByOther = isClaimedByOther,
@@ -135,6 +154,7 @@ fun ReportDetailScreen(
             ) {
                 StatusAndTitleHeader(
                     report = report,
+                    isCompleted = isCompleted,
                     isClaimedByYou = isClaimedByYou,
                     isClaimedByOther = isClaimedByOther,
                     isOwnReport = isOwnReport,
@@ -142,14 +162,46 @@ fun ReportDetailScreen(
                     reportedAtLabel = reportedRelativeTime
                 )
 
+                if (!actionError.isNullOrBlank()) {
+                    Surface(
+                        color = ErrorContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = actionError,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFA92B2B),
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
                 when {
                     isClaimedByOther -> {
                         val volunteerLabel = claimedByName ?: "A volunteer"
-                        VolunteerAssignedBanner(volunteerName = volunteerLabel)
+                        VolunteerAssignedBanner(
+                            volunteerName = volunteerLabel,
+                            isCompleted = isCompleted,
+                            statusLabel = report.statusLabel
+                        )
+                        if (isOwnReport) {
+                            ConditionDetailsCard(
+                                animal = report.animal,
+                                condition = report.condition,
+                                observations = report.observations,
+                                description = report.description
+                            )
+                        }
                         LocationPreviewCard(
-                            isUnlocked = false,
+                            isUnlocked = isOwnReport,
                             address = resolvedAddress,
-                            footerCaption = "Only an approximate area is public. Your exact pin is shared with ${volunteerLabel.substringBefore(" ")} only.",
+                            footerCaption = if (isOwnReport) {
+                                "Only an approximate area is public. Your exact pin is shared with ${volunteerLabel.substringBefore(" ")} only."
+                            } else {
+                                "Approximate area only. Exact coordinates are restricted to the reporter and assigned volunteer."
+                            },
                             onNavigate = { onNavigateToLocation(report) }
                         )
                     }
@@ -174,6 +226,12 @@ fun ReportDetailScreen(
                     }
 
                     isClaimedByYou -> {
+                        ConditionDetailsCard(
+                            animal = report.animal,
+                            condition = report.condition,
+                            observations = report.observations,
+                            description = report.description
+                        )
                         LocationPreviewCard(
                             isUnlocked = true,
                             address = resolvedAddress,
@@ -185,7 +243,7 @@ fun ReportDetailScreen(
 
                 ProgressTimelineSection(steps = timelineSteps)
 
-                if (isClaimedByYou) {
+                if (isClaimedByYou && !isCompleted) {
                     UpdateStatusCard(
                         reporterFirstName = reporterDisplayName.substringBefore(" "),
                         selectedAction = selectedAction,
@@ -296,6 +354,7 @@ private fun HeroHeaderSection(
 @Composable
 private fun StatusAndTitleHeader(
     report: Report,
+    isCompleted: Boolean,
     isClaimedByYou: Boolean,
     isClaimedByOther: Boolean,
     isOwnReport: Boolean,
@@ -324,6 +383,17 @@ private fun StatusAndTitleHeader(
             }
 
             when {
+                isCompleted -> {
+                    Surface(color = SuccessContainer, shape = RoundedCornerShape(8.dp)) {
+                        Text(
+                            text = report.statusLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Success,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                }
                 isClaimedByYou -> {
                     Surface(color = BrandTeal, shape = RoundedCornerShape(8.dp)) {
                         Text(
@@ -444,7 +514,11 @@ private fun StatusAndTitleHeader(
 }
 
 @Composable
-private fun VolunteerAssignedBanner(volunteerName: String) {
+private fun VolunteerAssignedBanner(
+    volunteerName: String,
+    isCompleted: Boolean,
+    statusLabel: String
+) {
     val initials = volunteerName
         .split(" ")
         .take(2)
@@ -476,13 +550,21 @@ private fun VolunteerAssignedBanner(volunteerName: String) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "$volunteerName is helping with this report",
+                    text = if (isCompleted) {
+                        "$volunteerName marked this report ${statusLabel.lowercase(Locale.US)}"
+                    } else {
+                        "$volunteerName is helping with this report"
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     color = Color(0xFF176661)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "We'll notify you as progress updates happen.",
+                    text = if (isCompleted) {
+                        "This rescue task has been completed."
+                    } else {
+                        "We'll notify you as progress updates happen."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = InkBrown
@@ -926,6 +1008,8 @@ private fun UpdateStatusCard(
 
 @Composable
 private fun DetailBottomBar(
+    isCompleted: Boolean,
+    completedStatusLabel: String,
     isOwnReport: Boolean,
     isClaimedByYou: Boolean,
     isClaimedByOther: Boolean,
@@ -946,6 +1030,23 @@ private fun DetailBottomBar(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             when {
+                isCompleted -> {
+                    AniMapButton(
+                        text = "Marked $completedStatusLabel · Completed",
+                        onClick = {},
+                        enabled = false,
+                        leadingIcon = Icons.Rounded.CheckCircle,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "This report has already been resolved.",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = InkBrownSoft
+                    )
+                }
+
                 isClaimedByYou -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1026,56 +1127,105 @@ private fun DetailBottomBar(
     }
 }
 
-private fun buildTimelineFromReport(
+private fun buildTimelineFromHistory(
     report: Report,
+    history: List<ReportHistoryEntry>,
     reporterName: String,
     volunteerName: String,
     isUnclaimed: Boolean
 ): List<TimelineStep> {
     val reportedTime = formatClockTime(report.createdAt)
     val statusUpper = report.status.uppercase(Locale.US)
-
     val isResolved = statusUpper == "RESOLVED"
     val isActionDone = statusUpper in setOf("FED", "TREATED", "RESCUED", "RESOLVED")
 
-    return if (isUnclaimed) {
-        listOf(
-            TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
-            TimelineStep("Claimed", "Waiting for a volunteer to claim", isCompleted = false, isCurrent = true),
-            TimelineStep("In progress", "Not yet", isCompleted = false, isCurrent = false),
-            TimelineStep("Fed / Treated / Rescued", "Not yet", isCompleted = false, isCurrent = false),
-            TimelineStep("Resolved", "Not yet", isCompleted = false, isCurrent = false)
-        )
-    } else {
-        listOf(
-            TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
-            TimelineStep("Claimed", "Claimed by $volunteerName", isCompleted = true, isCurrent = false),
-            TimelineStep(
-                title = "In progress",
-                subtitle = if (isActionDone) "Completed" else "Volunteer is helping",
-                isCompleted = isActionDone,
-                isCurrent = !isActionDone
-            ),
-            TimelineStep(
-                title = "Fed / Treated / Rescued",
-                subtitle = if (isActionDone) report.statusLabel else "Not yet",
-                isCompleted = isResolved,
-                isCurrent = isActionDone && !isResolved
-            ),
-            TimelineStep(
-                title = "Resolved",
-                subtitle = if (isResolved) "Completed" else "Not yet",
-                isCompleted = isResolved,
-                isCurrent = false
+    if (history.isEmpty()) {
+        return if (isUnclaimed) {
+            listOf(
+                TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
+                TimelineStep("Claimed", "Waiting for a volunteer to claim", isCompleted = false, isCurrent = true),
+                TimelineStep("In progress", "Not yet", isCompleted = false, isCurrent = false),
+                TimelineStep("Fed / Treated / Rescued", "Not yet", isCompleted = false, isCurrent = false),
+                TimelineStep("Resolved", "Not yet", isCompleted = false, isCurrent = false)
             )
-        )
+        } else {
+            listOf(
+                TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false),
+                TimelineStep("Claimed", "Claimed by $volunteerName", isCompleted = true, isCurrent = false),
+                TimelineStep(
+                    title = "In progress",
+                    subtitle = if (isActionDone) "Completed" else "Volunteer is helping",
+                    isCompleted = isActionDone,
+                    isCurrent = !isActionDone
+                ),
+                TimelineStep(
+                    title = "Fed / Treated / Rescued",
+                    subtitle = if (isActionDone) report.statusLabel else "Not yet",
+                    isCompleted = isResolved,
+                    isCurrent = isActionDone && !isResolved
+                ),
+                TimelineStep(
+                    title = "Resolved",
+                    subtitle = if (isResolved) "Completed" else "Not yet",
+                    isCompleted = isResolved,
+                    isCurrent = false
+                )
+            )
+        }
     }
+
+    val steps = mutableListOf<TimelineStep>()
+    val hasReportedEvent = history.any { it.action.equals("REPORTED", ignoreCase = true) }
+    if (!hasReportedEvent) {
+        steps += TimelineStep("Reported", "$reportedTime · $reporterName", isCompleted = true, isCurrent = false)
+    }
+
+    history.forEach { entry ->
+        val timeStr = formatClockTime(entry.createdAt)
+        val actor = entry.actorName?.takeIf { it.isNotBlank() } ?: volunteerName
+        val title = when (entry.action.uppercase(Locale.US)) {
+            "REPORTED" -> "Reported"
+            "CLAIMED" -> "Claimed"
+            "RELEASED" -> "Released"
+            "FED" -> "Fed"
+            "TREATED" -> "Treated"
+            "RESCUED" -> "Rescued"
+            "RESOLVED" -> "Resolved"
+            else -> entry.action.lowercase().replaceFirstChar { it.uppercase() }
+        }
+        val detail = entry.note.ifBlank { "$timeStr · $actor" }
+        val subtitle = if (entry.note.isNotBlank() && entry.createdAt != null) {
+            "$timeStr · ${entry.note}"
+        } else {
+            detail
+        }
+        steps += TimelineStep(title = title, subtitle = subtitle, isCompleted = true, isCurrent = false)
+    }
+
+    if (isUnclaimed && !isActionDone) {
+        steps += TimelineStep("Waiting for volunteer", "Unclaimed", isCompleted = false, isCurrent = true)
+    } else if (!isActionDone) {
+        steps += TimelineStep("In progress", "$volunteerName is helping", isCompleted = false, isCurrent = true)
+    }
+
+    return steps
 }
 
 private fun formatClockTime(timestamp: Timestamp?): String {
     if (timestamp == null) return "Today"
-    val sdf = SimpleDateFormat("h:mm a", Locale.US)
-    return "Today, ${sdf.format(timestamp.toDate())}"
+    val date = timestamp.toDate()
+    val now = Calendar.getInstance()
+    val target = Calendar.getInstance().apply { time = date }
+    val isSameDay = now.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
+            now.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
+
+    return if (isSameDay) {
+        val sdf = SimpleDateFormat("h:mm a", Locale.US)
+        "Today, ${sdf.format(date)}"
+    } else {
+        val sdf = SimpleDateFormat("MMM d, h:mm a", Locale.US)
+        sdf.format(date)
+    }
 }
 
 private fun formatRelativeTime(timestamp: Timestamp?): String {

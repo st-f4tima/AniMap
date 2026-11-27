@@ -34,11 +34,12 @@ fun EditProfileScreen(
 
     val initials = remember(fullName) {
         fullName
+            .trim()
             .split(" ")
             .take(2)
             .mapNotNull { it.firstOrNull()?.uppercase() }
             .joinToString("")
-            .ifEmpty { "AR" }
+            .ifEmpty { "AM" }
     }
 
     Scaffold(
@@ -98,11 +99,10 @@ fun EditProfileScreen(
                     AniMapButton(
                         text = "Save profile",
                         onClick = {
-                            onSave(
-                                state.copy(
-                                    fullName = fullName.trim().ifBlank { state.fullName }
-                                )
-                            )
+                            val trimmed = fullName.trim()
+                            if (trimmed.isNotEmpty()) {
+                                onSave(state.copy(fullName = trimmed))
+                            }
                         },
                         containerColor = BrandOrange,
                         leadingIcon = Icons.Rounded.Check,
@@ -120,7 +120,6 @@ fun EditProfileScreen(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Avatar Preview Card
             Surface(
                 color = Color(0xFFFFFDF9),
                 shape = RoundedCornerShape(22.dp),
@@ -156,7 +155,6 @@ fun EditProfileScreen(
                 }
             }
 
-            // Personal Details Form Card
             Surface(
                 color = Color(0xFFFFFDF9),
                 shape = RoundedCornerShape(20.dp),
@@ -228,7 +226,7 @@ fun EditProfileScreen(
                                 color = InkBrownSoft
                             )
                             Text(
-                                text = state.email,
+                                text = state.email.ifBlank { "Guest account" },
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = InkBrown
