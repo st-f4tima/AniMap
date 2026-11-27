@@ -74,7 +74,7 @@ class ReportRepository(
         val remoteIds = remoteReports.map { it.id }.toSet()
 
         val pendingLocal = localOutbox
-            .filter { it.state != SyncState.SYNCED || it.id !in remoteIds }
+            .filter { it.id !in remoteIds }
             .sortedByDescending { it.createdAt }
             .map { p ->
                 Report(
@@ -95,7 +95,7 @@ class ReportRepository(
                 )
             }
 
-        pendingLocal + remoteReports
+        (pendingLocal + remoteReports).distinctBy { it.id }
     }
 
     private fun observeRemoteReports(limit: Long): Flow<List<Report>> = callbackFlow {
@@ -175,7 +175,7 @@ class ReportRepository(
         return combine(remoteFlow, outbox.items) { remoteReports, localOutbox ->
             val remoteIds = remoteReports.map { it.id }.toSet()
             val pendingMine = localOutbox
-                .filter { it.reporterUid == uid && (it.state != SyncState.SYNCED || it.id !in remoteIds) }
+                .filter { it.reporterUid == uid && it.id !in remoteIds }
                 .sortedByDescending { it.createdAt }
                 .map { p ->
                     Report(
@@ -195,7 +195,7 @@ class ReportRepository(
                         isPendingSync = p.state != SyncState.SYNCED
                     )
                 }
-            pendingMine + remoteReports
+            (pendingMine + remoteReports).distinctBy { it.id }
         }
     }
 
@@ -781,6 +781,71 @@ class ReportRepository(
         val results = FloatArray(1)
         Location.distanceBetween(userLat, userLng, reportLat, reportLng, results)
         return (results[0] / 1000.0)
+    }
+
+    fun observeReportsInRadius(
+        centerLat: Double,
+        centerLng: Double,
+        radiusKm: Double = FIXED_ALERT_RADIUS_KM.toDouble(),
+        limit: Long = DEFAULT_PAGE_SIZE,
+    ): Flow<List<Report>> {
+        val latDelta = radiusKm / 111.32
+        val lngDelta = radiusKm / (111.32 * kotlin.math.cos(Math.toRadians(centerLat)).coerceAtLeast(0.1))
+        val minLat = centerLat - latDelta
+        val maxLat = centerLat + latDelta
+        val minLng = centerLng - lngDelta
+        val maxLng = centerLng + lngDelta
+
+        val geoFlow = callbackFlow {
+            val reg = reportsCollection
+                .whereGreaterThanOrEqualTo("approxLat", minLat)
+                .whereLessThanOrEqualTo("approxLat", maxLat)
+                .orderBy("approxLat", Query.Direction.ASCENDING)
+                .limit(limit.coerceAtLeast(1L))
+                .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                    if (error != null) {
+                        android.util.Log.e("ReportRepository", "Geo query failed", error)
+                        trySend(emptyList())
+                        return@addSnapshotListener
+                    }
+                    val items = snapshot?.documents?.mapNotNull { doc ->
+                        runCatching { doc.toReport(doc.metadata.hasPendingWrites()) }.getOrNull()
+                    }.orEmpty().filter { r ->
+                        r.lng in minLng..maxLng &&
+                                calculateDistanceKm(centerLat, centerLng, r.lat, r.lng) <= radiusKm
+                    }
+                    trySend(items)
+                }
+            awaitClose { reg.remove() }
+        }
+
+        return combine(geoFlow, outbox.items) { remoteReports, localOutbox ->
+            val remoteIds = remoteReports.map { it.id }.toSet()
+            val pendingLocal = localOutbox
+                .filter { p ->
+                    p.id !in remoteIds &&
+                            calculateDistanceKm(centerLat, centerLng, p.lat, p.lng) <= radiusKm
+                }
+                .map { p ->
+                    Report(
+                        id = p.id,
+                        animal = p.animal.name,
+                        createdAt = Timestamp(Date(p.createdAt)),
+                        lat = p.lat,
+                        lng = p.lng,
+                        reporterId = p.reporterUid.orEmpty(),
+                        status = "REPORTED",
+                        condition = p.condition.name,
+                        observations = p.factors.map { it.name },
+                        severity = p.severity.name,
+                        description = p.description,
+                        reporterFirstName = p.reporterFirstName,
+                        photoUrl = p.photoUrl,
+                        isPendingSync = p.state != SyncState.SYNCED
+                    )
+                }
+            (pendingLocal + remoteReports).distinctBy { it.id }
+        }
     }
 
     private fun formatRelativeTimestamp(timestamp: Timestamp?): String {

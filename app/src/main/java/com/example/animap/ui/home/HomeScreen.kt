@@ -196,7 +196,7 @@ fun HomeScreen(
                     }
                 } else {
                     items(
-                        items = state.filteredReports,
+                        items = state.filteredReports.distinctBy { it.id },
                         key = { it.id }
                     ) { report ->
                         ReportCard(

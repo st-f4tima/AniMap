@@ -6,9 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.example.animap.data.model.Report
 import com.example.animap.data.repository.ReportRepository
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -16,7 +22,8 @@ import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 import java.util.Locale
 
-/** Lucena City fallback used until a real location arrives (or if permission is denied). */
+// Lucena City fallback
+
 private val DefaultCenter = GeoPoint(13.9414, 121.6234)
 private val COMPLETED_STATUSES = setOf("FED", "TREATED", "RESCUED", "RESOLVED", "CLOSED")
 
@@ -55,6 +62,7 @@ data class MapUiState(
         get() = allReports.firstOrNull { it.id == selectedId }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MapViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
@@ -65,27 +73,51 @@ class MapViewModel(
     private val _state = MutableStateFlow(MapUiState())
     val state: StateFlow<MapUiState> = _state.asStateFlow()
 
+    private val centerFlow = MutableStateFlow(_state.value.center)
+
+    private val authUidFlow = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            trySend(auth.currentUser?.uid.orEmpty())
+        }
+        firebaseAuth.addAuthStateListener(listener)
+        awaitClose { firebaseAuth.removeAuthStateListener(listener) }
+    }.distinctUntilChanged()
+
     init {
-        repository.observeReports()
+        centerFlow
+            .flatMapLatest { center ->
+                repository.observeReportsInRadius(
+                    centerLat = center.latitude,
+                    centerLng = center.longitude,
+                )
+            }
             .onEach { reports ->
-                val uid = firebaseAuth.currentUser?.uid.orEmpty()
                 val mapped = reports
                     .filter { it.lat != 0.0 || it.lng != 0.0 }
                     .map { it.toMapReport() }
-                val activeTasks = reports.count {
-                    it.claimedById == uid && it.status.uppercase(Locale.US) !in COMPLETED_STATUSES
+                _state.update { it.copy(allReports = mapped) }
+            }
+            .launchIn(viewModelScope)
+
+        authUidFlow
+            .flatMapLatest { uid ->
+                if (uid.isBlank()) flowOf(emptyList())
+                else repository.observeMyTasks(uid)
+            }
+            .onEach { tasks ->
+                val activeTasks = tasks.count {
+                    it.status.uppercase(Locale.US) !in COMPLETED_STATUSES
                 }
-                _state.update {
-                    it.copy(
-                        allReports = mapped,
-                        myTasksCount = activeTasks,
-                    )
-                }
+                _state.update { it.copy(myTasksCount = activeTasks) }
             }
             .launchIn(viewModelScope)
     }
 
     fun onLocation(latLng: GeoPoint) {
+        val wasLocated = _state.value.located
+        if (!wasLocated || distanceKm(centerFlow.value, latLng) >= 0.1) {
+            centerFlow.value = latLng
+        }
         _state.update { it.copy(center = latLng, located = true) }
     }
 

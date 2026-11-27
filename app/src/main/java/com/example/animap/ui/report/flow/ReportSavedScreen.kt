@@ -125,6 +125,20 @@ internal fun ReportSavedScreen(
                         style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = InkBrown,
                     )
                     Text(metaLine(r, phase), style = MaterialTheme.typography.bodySmall, color = InkBrownSoft)
+                    if (phase == Phase.SENT) {
+                        Text(
+                            "Server ID: #${r.id.take(8).uppercase()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1E6B3E),
+                        )
+                    } else if (phase == Phase.FAILED && !r.lastError.isNullOrBlank()) {
+                        Text(
+                            r.lastError,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
                 StatusPill(phase)
             }
