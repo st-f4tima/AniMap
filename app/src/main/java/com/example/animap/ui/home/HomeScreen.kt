@@ -158,11 +158,13 @@ fun HomeScreen(
                     )
                 }
 
-                // Pending Sync Banner
-                if (state.pendingSyncCount > 0) {
+                // Pending / Failed Sync Banner
+                if (state.pendingSyncCount > 0 || state.failedSyncCount > 0) {
                     item {
                         PendingSyncBanner(
-                            count = state.pendingSyncCount,
+                            pendingCount = state.pendingSyncCount,
+                            failedCount = state.failedSyncCount,
+                            failedMessage = state.failedSyncMessage,
                             onSyncNow = { viewModel.syncNow() },
                         )
                     }
@@ -290,11 +292,17 @@ private fun HomeHeader(
 
 @Composable
 private fun PendingSyncBanner(
-    count: Int,
+    pendingCount: Int,
+    failedCount: Int,
+    failedMessage: String?,
     onSyncNow: () -> Unit,
 ) {
+    val hasFailures = failedCount > 0
+    val total = pendingCount + failedCount
+
     Surface(
-        color = WarningContainer,
+        color = if (hasFailures) ErrorRed.copy(alpha = 0.12f) else WarningContainer,
+        border = if (hasFailures) BorderStroke(1.dp, ErrorRed.copy(alpha = 0.4f)) else null,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -304,32 +312,58 @@ private fun PendingSyncBanner(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = InkBrown,
-            )
+            if (hasFailures) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ErrorRed),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "!",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SurfaceWhite,
+                    )
+                }
+            } else {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = InkBrown,
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (count == 1) "1 report waiting to sync" else "$count reports waiting to sync",
+                    text = when {
+                        hasFailures && failedCount == 1 -> "1 report couldn't be sent"
+                        hasFailures -> "$failedCount reports couldn't be sent"
+                        total == 1 -> "1 report waiting to sync"
+                        else -> "$total reports waiting to sync"
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = InkBrown,
+                    color = if (hasFailures) ErrorRed else InkBrown,
                 )
                 Text(
-                    text = "Saved on your phone. Sends when you're online.",
+                    text = if (hasFailures) {
+                        failedMessage ?: "Tap Retry to try uploading again."
+                    } else {
+                        "Saved on your phone. Sends when you're online."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = InkMuted,
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "SYNC NOW",
+                text = if (hasFailures) "RETRY" else "SYNC NOW",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.5.sp,
-                color = BrandTealDeep,
+                color = if (hasFailures) ErrorRed else BrandTealDeep,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .clickable(onClick = onSyncNow)

@@ -7,13 +7,16 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -21,19 +24,16 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/**
- * Tiny file-backed outbox. Every report is stored as <id>.json (+ its compressed photo) in
- * filesDir/outbox until WorkManager has uploaded it. Swap for Room later if you want queries.
- */
 class ReportOutbox private constructor(private val appContext: Context) {
 
     private val dir = File(appContext.filesDir, "outbox").apply { mkdirs() }
     private val lock = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _items = MutableStateFlow<List<PendingReport>>(emptyList())
 
     val items: StateFlow<List<PendingReport>> = _items.asStateFlow()
 
-    /** Reports that are not yet on the server (use this for a "Pending sync" badge or tab). */
+    /** Reports that are not yet on the server. */
     val pendingCount: Flow<Int> = items
         .map { list -> list.count { it.state != SyncState.SYNCED } }
         .distinctUntilChanged()
@@ -66,25 +66,35 @@ class ReportOutbox private constructor(private val appContext: Context) {
     }
 
     fun nextPending(skip: Set<String>): PendingReport? =
-        _items.value.filter { it.state == SyncState.PENDING && it.id !in skip }.minByOrNull { it.createdAt }
+        _items.value
+            .filter { it.state == SyncState.PENDING && it.id !in skip }
+            .minByOrNull { it.createdAt }
 
-    /** Manual retry for reports that gave up. */
+    /** Manual retry for a single report that gave up. */
     suspend fun retry(id: String) {
         update(id) { it.copy(state = SyncState.PENDING, attempts = 0, lastError = null) }
         scheduleSync(replace = true)
     }
 
+    /** Thread-safe reset of any FAILED items back to PENDING, followed by an immediate WorkManager run. */
     fun syncNow() {
-        val current = _items.value
-        if (current.any { it.state == SyncState.FAILED }) {
-            val reset = current.map {
-                if (it.state == SyncState.FAILED) it.copy(state = SyncState.PENDING, attempts = 0, lastError = null)
-                else it
+        scope.launch {
+            lock.withLock {
+                val current = _items.value
+                if (current.any { it.state == SyncState.FAILED }) {
+                    val reset = current.map {
+                        if (it.state == SyncState.FAILED) {
+                            it.copy(state = SyncState.PENDING, attempts = 0, lastError = null)
+                        } else {
+                            it
+                        }
+                    }
+                    reset.filter { it.state == SyncState.PENDING }.forEach { write(it) }
+                    _items.value = reset
+                }
             }
-            _items.value = reset
-            reset.filter { it.state == SyncState.PENDING }.forEach { write(it) }
+            scheduleSync(replace = true)
         }
-        scheduleSync(replace = true)
     }
 
     fun scheduleSync(replace: Boolean = false) {
@@ -114,7 +124,7 @@ class ReportOutbox private constructor(private val appContext: Context) {
         val now = System.currentTimeMillis()
         val loaded = dir.listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f ->
             runCatching { PendingReport.fromJson(JSONObject(f.readText())) }.getOrNull()
-        }.map { if (it.state == SyncState.SYNCING) it.copy(state = SyncState.PENDING) else it } // app was killed mid-upload
+        }.map { if (it.state == SyncState.SYNCING) it.copy(state = SyncState.PENDING) else it }
 
         val keep = mutableListOf<PendingReport>()
         for (r in loaded) {
