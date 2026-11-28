@@ -4,21 +4,43 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,15 +49,33 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.animap.data.repository.ReportRepository
 import com.example.animap.ui.components.AniMapBottomBar
 import com.example.animap.ui.components.AniMapButton
-import com.example.animap.ui.theme.*
+import com.example.animap.ui.components.AniMapIconButton
+import com.example.animap.ui.components.AniMapIconCircle
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandAmber
+import com.example.animap.ui.theme.BrandTeal
+import com.example.animap.ui.theme.BrandTealDeep
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.ErrorRed
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkBrownSoft
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.Success
+import com.example.animap.ui.theme.SurfaceMid
+import com.example.animap.ui.theme.SurfaceWhite
+import com.example.animap.ui.theme.Warning
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.flow.flowOf
 import java.util.Locale
 
 enum class UserRole(val label: String) {
@@ -73,19 +113,24 @@ fun ProfileScreen(
     onNavigateTab: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { ReportRepository(context.applicationContext) }
-    val currentUid = remember { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }
+    val isPreview = LocalInspectionMode.current
+    val repository = remember(context, isPreview) {
+        if (isPreview) null else ReportRepository(context.applicationContext)
+    }
+    val currentUid = remember(isPreview) {
+        if (isPreview) "" else runCatching { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }.getOrDefault("")
+    }
 
     val savedPrefs by remember(repository, currentUid) {
-        repository.observeUserPreferences(currentUid)
+        repository?.observeUserPreferences(currentUid) ?: flowOf(null)
     }.collectAsStateWithLifecycle(initialValue = null)
 
     val myReports by remember(repository, currentUid) {
-        repository.observeMyReports(currentUid)
+        repository?.observeMyReports(currentUid) ?: flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val myTasks by remember(repository, currentUid) {
-        repository.observeMyTasks(currentUid)
+        repository?.observeMyTasks(currentUid) ?: flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     LaunchedEffect(savedPrefs) {
@@ -169,31 +214,31 @@ fun ProfileScreen(
                     value = "$reportsCount",
                     label = "Reports",
                     icon = Icons.Outlined.Campaign,
-                    accentBg = BrandYellow.copy(alpha = 0.28f),
-                    accentTint = Color(0xFF8A5A00),
+                    accentBg = BrandAmber.copy(alpha = 0.28f),
+                    accentTint = Warning,
                     modifier = Modifier.weight(1f)
                 )
                 BentoStatTile(
                     value = "$rescuesCount",
                     label = "Rescues",
                     icon = Icons.Rounded.FavoriteBorder,
-                    accentBg = BrandTeal.copy(alpha = 0.28f),
-                    accentTint = Color(0xFF176661),
+                    accentBg = BrandTealTint,
+                    accentTint = BrandTealDeep,
                     modifier = Modifier.weight(1f)
                 )
                 BentoStatTile(
                     value = "$activeTasksCount",
                     label = "Active",
                     icon = Icons.Rounded.Pets,
-                    accentBg = BrandOrange.copy(alpha = 0.22f),
-                    accentTint = LinkOrange,
+                    accentBg = SurfaceMid,
+                    accentTint = InkBrown,
                     modifier = Modifier.weight(1f)
                 )
             }
 
             // 3. Compact Cloud Sync Strip
             Surface(
-                color = Color(0xFFFFFDF9),
+                color = SurfaceWhite,
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, OutlineSoft),
                 modifier = Modifier.fillMaxWidth()
@@ -213,7 +258,7 @@ fun ProfileScreen(
                                 .size(11.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (state.pendingSyncCount > 0) BrandYellow else Success
+                                    if (state.pendingSyncCount > 0) BrandAmber else Success
                                 )
                         )
                         Column {
@@ -237,7 +282,8 @@ fun ProfileScreen(
                     AniMapButton(
                         text = "Sync",
                         onClick = onSyncNow,
-                        containerColor = BrandSand,
+                        containerColor = BrandTeal,
+                        contentColor = InkBrown,
                         leadingIcon = Icons.Rounded.Refresh,
                         height = 38.dp,
                         lipDepth = 3.dp,
@@ -249,7 +295,7 @@ fun ProfileScreen(
             // 4. Alerts & Privacy Card -> Opens AlertsPrivacyScreen
             Surface(
                 onClick = onOpenAlertsPrivacy,
-                color = Color(0xFFFFFDF9),
+                color = SurfaceWhite,
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, OutlineSoft),
                 modifier = Modifier.fillMaxWidth()
@@ -264,20 +310,13 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(SurfaceMid),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Tune,
-                                contentDescription = null,
-                                tint = InkBrown,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
+                        AniMapIconCircle(
+                            icon = Icons.Outlined.Tune,
+                            containerColor = BrandTealTint,
+                            contentColor = BrandTealDeep,
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                        )
                         Column {
                             Text(
                                 text = "Alerts & privacy",
@@ -319,14 +358,14 @@ fun ProfileScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Logout,
                         contentDescription = null,
-                        tint = Color(0xFFA92B2B),
+                        tint = ErrorRed,
                         modifier = Modifier.size(17.dp)
                     )
                     Text(
                         text = "Log out",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFA92B2B)
+                        color = ErrorRed
                     )
                 }
             }
@@ -348,7 +387,7 @@ private fun ProfileHeroCard(
 ) {
     Surface(
         onClick = onEditClick,
-        color = Color(0xFFFFFDF9),
+        color = SurfaceWhite,
         shape = RoundedCornerShape(26.dp),
         border = BorderStroke(1.dp, OutlineSoft),
         modifier = Modifier.fillMaxWidth()
@@ -361,14 +400,14 @@ private fun ProfileHeroCard(
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
-                                Color(0xFFFFE5CC),
-                                Color(0xFFD5F0ED)
+                                SurfaceMid,
+                                BrandTealTint
                             )
                         )
                     )
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val pawTint = Color.White.copy(alpha = 0.42f)
+                    val pawTint = SurfaceWhite.copy(alpha = 0.55f)
                     drawCircle(pawTint, radius = 14.dp.toPx(), center = Offset(size.width * 0.16f, size.height * 0.55f))
                     drawCircle(pawTint, radius = 6.dp.toPx(), center = Offset(size.width * 0.12f, size.height * 0.30f))
                     drawCircle(pawTint, radius = 6.dp.toPx(), center = Offset(size.width * 0.16f, size.height * 0.24f))
@@ -393,7 +432,7 @@ private fun ProfileHeroCard(
                         modifier = Modifier
                             .size(84.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFFFFDF9))
+                            .background(SurfaceWhite)
                             .padding(4.dp)
                             .clip(CircleShape)
                             .background(BrandTeal),
@@ -407,22 +446,16 @@ private fun ProfileHeroCard(
                         )
                     }
 
-                    Surface(
+                    AniMapIconButton(
+                        icon = Icons.Outlined.Edit,
+                        contentDescription = "Edit personal details",
+                        containerColor = BrandTealDeep,
+                        contentColor = SurfaceWhite,
+                        border = BorderStroke(2.dp, SurfaceWhite),
+                        size = 30.dp,
+                        iconSize = 14.dp,
                         onClick = onEditClick,
-                        shape = CircleShape,
-                        color = BrandOrange,
-                        border = BorderStroke(2.dp, Color(0xFFFFFDF9)),
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit personal details",
-                                tint = InkBrown,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(2.dp))
@@ -439,7 +472,7 @@ private fun ProfileHeroCard(
                     Icon(
                         imageVector = Icons.Rounded.Verified,
                         contentDescription = null,
-                        tint = Color(0xFF1E7E78),
+                        tint = BrandTealDeep,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -455,7 +488,7 @@ private fun ProfileHeroCard(
 
                 Surface(
                     onClick = onToggleRole,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                    color = BrandTealTint,
                     shape = CircleShape
                 ) {
                     Row(
@@ -466,19 +499,19 @@ private fun ProfileHeroCard(
                         Icon(
                             imageVector = if (role == UserRole.VOLUNTEER) Icons.Rounded.FavoriteBorder else Icons.Outlined.PhotoCamera,
                             contentDescription = null,
-                            tint = Color(0xFF176661),
+                            tint = BrandTealDeep,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = "${role.label} · $alertRadiusKm km zone",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF176661)
+                            color = BrandTealDeep
                         )
                         Icon(
                             imageVector = Icons.Rounded.SwapHoriz,
                             contentDescription = "Switch role",
-                            tint = Color(0xFF176661),
+                            tint = BrandTealDeep,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -498,7 +531,7 @@ private fun BentoStatTile(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = Color(0xFFFFFDF9),
+        color = SurfaceWhite,
         shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, OutlineSoft),
         modifier = modifier
@@ -508,20 +541,13 @@ private fun BentoStatTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(accentBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentTint,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            AniMapIconCircle(
+                icon = icon,
+                containerColor = accentBg,
+                contentColor = accentTint,
+                size = 34.dp,
+                iconSize = 18.dp,
+            )
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
@@ -533,5 +559,24 @@ private fun BentoStatTile(
                 color = InkBrownSoft
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ProfileScreenPreview() {
+    AniMapTheme {
+        ProfileScreen(
+            state = ProfileUiState(
+                fullName = "Maya Santos",
+                email = "maya.santos@example.com",
+                reportsCount = 5,
+                rescuesCount = 3,
+                activeTasksCount = 1,
+                role = UserRole.VOLUNTEER,
+                pendingSyncCount = 0,
+                lastSyncedLabel = "Synced 2 min ago",
+            )
+        )
     }
 }

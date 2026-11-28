@@ -3,7 +3,19 @@ package com.example.animap.ui.report.flow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,18 +33,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.animap.data.outbox.AnimalKind
 import com.example.animap.data.outbox.Condition
 import com.example.animap.data.outbox.PendingReport
+import com.example.animap.data.outbox.Severity
 import com.example.animap.data.outbox.SyncState
-import com.example.animap.ui.theme.BrandSand
-import com.example.animap.ui.theme.BrandYellow
+import com.example.animap.ui.components.AniMapButton
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandAmber
+import com.example.animap.ui.theme.BrandTeal
+import com.example.animap.ui.theme.BrandTealDark
+import com.example.animap.ui.theme.BrandTealDeep
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.ErrorRed
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
+import com.example.animap.ui.theme.Success
+import com.example.animap.ui.theme.SurfaceWhite
+import java.io.File
 
 private enum class Phase { QUEUED, SENDING, SENT, FAILED }
 
@@ -51,13 +75,37 @@ internal fun ReportSavedScreen(
 
     val r = report
     if (r == null) {
-        Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        Box(modifier.fillMaxSize().background(Cream))
         return
     }
 
+    val photo = remember(r.photoFileName) { vm.photoOf(r) }
+    ReportSavedContent(
+        report = r,
+        photo = photo,
+        online = online,
+        onViewTasks = onViewTasks,
+        onRetry = { vm.retry(r.id) },
+        onSyncNow = vm::syncNow,
+        onReportAnother = onReportAnother,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun ReportSavedContent(
+    report: PendingReport,
+    photo: File?,
+    online: Boolean,
+    onViewTasks: () -> Unit,
+    onRetry: () -> Unit,
+    onSyncNow: () -> Unit,
+    onReportAnother: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val phase = when {
-        r.state == SyncState.SYNCED -> Phase.SENT
-        r.state == SyncState.FAILED -> Phase.FAILED
+        report.state == SyncState.SYNCED -> Phase.SENT
+        report.state == SyncState.FAILED -> Phase.FAILED
         online -> Phase.SENDING
         else -> Phase.QUEUED
     }
@@ -67,13 +115,12 @@ internal fun ReportSavedScreen(
         Phase.SENT -> "Report sent!" to "Nearby volunteers can see it now. Follow updates in My Tasks."
         Phase.FAILED -> "Saved. Couldn't send yet." to "Your report is safe on this phone. We'll keep trying, or you can retry now."
     }
-    val photo = remember(r.photoFileName) { vm.photoOf(r) }
-    val injured = r.condition == Condition.INJURED
+    val injured = report.condition == Condition.INJURED
 
     Column(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Cream)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -83,15 +130,33 @@ internal fun ReportSavedScreen(
     ) {
         // Avatar with status badge
         Box(Modifier.size(200.dp)) {
-            Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFFCE9B8)).padding(8.dp)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(BrandTealTint)
+                    .padding(8.dp)
+            ) {
                 PhotoThumb(
-                    file = photo, animal = r.animal, injured = injured,
-                    background = severityPalette(r.severity).container,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    file = photo,
+                    animal = report.animal,
+                    injured = injured,
+                    background = severityPalette(report.severity).container,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape),
                 )
             }
-            val badgeColor = when (phase) { Phase.SENT -> Color(0xFF2E7D4F); Phase.FAILED -> MaterialTheme.colorScheme.error; else -> BrandYellow }
-            val badgeIcon = when (phase) { Phase.SENT -> Icons.Outlined.Check; Phase.FAILED -> Icons.Outlined.Warning; else -> Icons.Outlined.Sync }
+            val badgeColor = when (phase) {
+                Phase.SENT -> Success
+                Phase.FAILED -> ErrorRed
+                else -> BrandAmber
+            }
+            val badgeIcon = when (phase) {
+                Phase.SENT -> Icons.Outlined.Check
+                Phase.FAILED -> Icons.Outlined.Warning
+                else -> Icons.Outlined.Sync
+            }
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -99,44 +164,67 @@ internal fun ReportSavedScreen(
                     .size(56.dp)
                     .clip(CircleShape)
                     .background(badgeColor)
-                    .border(4.dp, MaterialTheme.colorScheme.background, CircleShape),
+                    .border(4.dp, Cream, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(badgeIcon, contentDescription = null, tint = if (phase == Phase.SENT || phase == Phase.FAILED) Color.White else InkBrown, modifier = Modifier.size(28.dp))
+                Icon(
+                    badgeIcon,
+                    contentDescription = null,
+                    tint = if (phase == Phase.SENT || phase == Phase.FAILED) SurfaceWhite else InkBrown,
+                    modifier = Modifier.size(28.dp),
+                )
             }
         }
 
         Spacer(Modifier.height(20.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = InkBrown, textAlign = TextAlign.Center)
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = InkBrown,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(8.dp))
-        Text(body, style = MaterialTheme.typography.bodyLarge, color = InkBrownSoft, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = InkBrownSoft,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
         Spacer(Modifier.height(20.dp))
 
         FlowCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PhotoThumb(
-                    file = photo, animal = r.animal, injured = injured,
-                    background = severityPalette(r.severity).container,
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)),
+                    file = photo,
+                    animal = report.animal,
+                    injured = injured,
+                    background = severityPalette(report.severity).container,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(14.dp)),
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "${r.condition.label} ${r.animal.label.lowercase()} · ${r.severity.label}",
-                        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = InkBrown,
+                        "${report.condition.label} ${report.animal.label.lowercase()} · ${report.severity.label}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = InkBrown,
                     )
-                    Text(metaLine(r, phase), style = MaterialTheme.typography.bodySmall, color = InkBrownSoft)
+                    Text(metaLine(report, phase), style = MaterialTheme.typography.bodySmall, color = InkBrownSoft)
                     if (phase == Phase.SENT) {
                         Text(
-                            "Server ID: #${r.id.take(8).uppercase()}",
+                            "Server ID: #${report.id.take(8).uppercase()}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1E6B3E),
+                            color = Success,
                         )
-                    } else if (phase == Phase.FAILED && !r.lastError.isNullOrBlank()) {
+                    } else if (phase == Phase.FAILED && !report.lastError.isNullOrBlank()) {
                         Text(
-                            r.lastError,
+                            report.lastError,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
+                            color = ErrorRed,
                         )
                     }
                 }
@@ -145,22 +233,39 @@ internal fun ReportSavedScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        ChunkyButton("View in My Tasks", onViewTasks, Modifier.fillMaxWidth())
+        AniMapButton(
+            text = "View in My Tasks",
+            onClick = onViewTasks,
+            containerColor = BrandTeal,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         when (phase) {
             Phase.SENT -> Unit
             Phase.FAILED -> {
                 Spacer(Modifier.height(12.dp))
-                ChunkyButton("Retry now", { vm.retry(r.id) }, Modifier.fillMaxWidth(), color = BrandSand, edge = SandEdge, icon = Icons.Outlined.Sync, enabled = online)
+                AniMapButton(
+                    text = "Retry now",
+                    onClick = onRetry,
+                    containerColor = BrandTealTint,
+                    shadowColor = BrandTealDark,
+                    contentColor = BrandTealDeep,
+                    leadingIcon = Icons.Outlined.Sync,
+                    enabled = online,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             else -> {
                 Spacer(Modifier.height(12.dp))
-                ChunkyButton(
+                AniMapButton(
                     text = if (online) "Sync now" else "Sync now (offline)",
-                    onClick = vm::syncNow,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = BrandSand, edge = SandEdge, icon = Icons.Outlined.Sync,
+                    onClick = onSyncNow,
+                    containerColor = BrandTealTint,
+                    shadowColor = BrandTealDark,
+                    contentColor = BrandTealDeep,
+                    leadingIcon = Icons.Outlined.Sync,
                     enabled = online,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -173,10 +278,10 @@ internal fun ReportSavedScreen(
 @Composable
 private fun StatusPill(phase: Phase) {
     val (label, color) = when (phase) {
-        Phase.QUEUED -> "Pending" to Color(0xFF6B5B1E)
-        Phase.SENDING -> "Sending" to Color(0xFF6B5B1E)
-        Phase.SENT -> "Sent" to Color(0xFF1E6B3E)
-        Phase.FAILED -> "Retry needed" to MaterialTheme.colorScheme.error
+        Phase.QUEUED -> "Pending" to BrandTealDeep
+        Phase.SENDING -> "Sending" to BrandTealDeep
+        Phase.SENT -> "Sent" to Success
+        Phase.FAILED -> "Retry needed" to ErrorRed
     }
     Box(
         Modifier
@@ -195,7 +300,68 @@ private fun metaLine(r: PendingReport, phase: Phase): String {
         minutes < 60 -> "$minutes min ago"
         else -> "${minutes / 60} h ago"
     }
-    val verb = when (phase) { Phase.SENT -> "Sent"; Phase.SENDING -> "Sending"; else -> "Queued" }
+    val verb = when (phase) {
+        Phase.SENT -> "Sent"
+        Phase.SENDING -> "Sending"
+        else -> "Queued"
+    }
     val size = if (r.photoBytes > 0) " · ${formatKb(r.photoBytes)}" else ""
     return "$verb $ago$size"
+}
+
+private fun previewPendingReport(state: SyncState) = PendingReport(
+    id = "a1b2c3d4-preview",
+    createdAt = System.currentTimeMillis() - 120_000L,
+    reporterUid = "user_preview",
+    reporterFirstName = "Maya",
+    animal = AnimalKind.DOG,
+    condition = Condition.INJURED,
+    factors = emptySet(),
+    severity = Severity.HIGH,
+    suggestedSeverity = Severity.HIGH,
+    description = "Limping near the plaza",
+    lat = 14.0682,
+    lng = 121.3256,
+    accuracyM = 12f,
+    addressNote = "Rizal Ave",
+    shareFirstName = true,
+    photoFileName = null,
+    photoBytes = 215_040L,
+    photoUrl = null,
+    state = state,
+    attempts = 0,
+    lastError = null,
+    syncedAt = System.currentTimeMillis(),
+)
+
+@Preview(showBackground = true, name = "1. Report Sent")
+@Composable
+private fun ReportSavedSentPreview() {
+    AniMapTheme {
+        ReportSavedContent(
+            report = previewPendingReport(SyncState.SYNCED),
+            photo = null,
+            online = true,
+            onViewTasks = {},
+            onRetry = {},
+            onSyncNow = {},
+            onReportAnother = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "2. Offline Queued")
+@Composable
+private fun ReportSavedQueuedPreview() {
+    AniMapTheme {
+        ReportSavedContent(
+            report = previewPendingReport(SyncState.PENDING),
+            photo = null,
+            online = false,
+            onViewTasks = {},
+            onRetry = {},
+            onSyncNow = {},
+            onReportAnother = {},
+        )
+    }
 }

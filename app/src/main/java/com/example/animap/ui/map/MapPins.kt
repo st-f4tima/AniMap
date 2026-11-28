@@ -9,18 +9,20 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import com.example.animap.ui.theme.BrandAmber
 import com.example.animap.ui.theme.BrandOrange
 import com.example.animap.ui.theme.BrandTeal
-import com.example.animap.ui.theme.BrandYellow
+import com.example.animap.ui.theme.BrandTealDeep
 import com.example.animap.ui.theme.ErrorRed
 import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.SurfaceWhite
 import kotlin.math.sqrt
 
 fun PinKind.color(): Color = when (this) {
     PinKind.CRITICAL -> ErrorRed
     PinKind.URGENT -> BrandOrange
-    PinKind.MODERATE -> BrandYellow
-    PinKind.UNVERIFIED -> Color.White
+    PinKind.MODERATE -> BrandAmber
+    PinKind.UNVERIFIED -> SurfaceWhite
     PinKind.RESOLVED -> BrandTeal
 }
 
@@ -33,7 +35,7 @@ fun PinKind.glyph(): String = when (this) {
 
 fun PinKind.onColor(): Color = when (this) {
     PinKind.MODERATE, PinKind.UNVERIFIED -> InkBrown
-    else -> Color.White
+    else -> SurfaceWhite
 }
 
 class MapIcon(val bitmap: Bitmap, val anchorX: Float, val anchorY: Float)
@@ -116,7 +118,7 @@ object MapIcons {
                 style = Paint.Style.STROKE
                 strokeWidth = 2f * d
                 strokeJoin = Paint.Join.ROUND
-                color = if (kind == PinKind.UNVERIFIED) InkBrown.toArgb() else Color.White.toArgb()
+                color = if (kind == PinKind.UNVERIFIED) InkBrown.toArgb() else SurfaceWhite.toArgb()
             },
         )
 
@@ -145,7 +147,7 @@ object MapIcons {
         }
 
         canvas.drawCircle(c, c + 1.5f * d, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26000000 })
-        canvas.drawCircle(c, c, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.White.toArgb() })
+        canvas.drawCircle(c, c, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SurfaceWhite.toArgb() })
         canvas.drawCircle(
             c, c, r - 1.2f * d,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -163,10 +165,10 @@ object MapIcons {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val c = size / 2f
-        val teal = 0xFF1F6F6B.toInt()
+        val teal = BrandTealDeep.toArgb()
 
         canvas.drawCircle(c, c, 20f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = teal; alpha = 56 })
-        canvas.drawCircle(c, c, 9.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.White.toArgb() })
+        canvas.drawCircle(c, c, 9.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SurfaceWhite.toArgb() })
         canvas.drawCircle(c, c, 7f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = teal })
         return MapIcon(bmp, 0.5f, 0.5f)
     }

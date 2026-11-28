@@ -12,15 +12,24 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.example.animap.ui.theme.BrandOrange
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkMuted
+import com.example.animap.ui.theme.SurfaceWhite
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
@@ -113,18 +122,20 @@ fun EnsureLocationReady(
 
         AlertDialog(
             onDismissRequest = { showAccuracyDialog = false },
-            containerColor = Color.White,
+            containerColor = SurfaceWhite,
             title = {
                 Text(
                     text = "Turn on location for accuracy?",
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = OnbColors.Ink
+                    color = InkBrown
                 )
             },
             text = {
                 Text(
                     text = "Allowing location helps AniMap find animal reports within 2 km of you and pin sightings accurately on the map.",
-                    color = OnbColors.Muted
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkMuted
                 )
             },
             confirmButton = {
@@ -145,7 +156,8 @@ fun EnsureLocationReady(
                 ) {
                     Text(
                         text = "Turn on",
-                        color = OnbColors.Orange,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = BrandOrange,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -154,7 +166,8 @@ fun EnsureLocationReady(
                 TextButton(onClick = { showAccuracyDialog = false }) {
                     Text(
                         text = "Not now",
-                        color = OnbColors.Muted,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = InkMuted,
                         fontWeight = FontWeight.Bold
                     )
                 }

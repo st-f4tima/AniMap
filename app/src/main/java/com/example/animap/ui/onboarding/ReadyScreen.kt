@@ -3,12 +3,13 @@ package com.example.animap.ui.onboarding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -33,9 +34,10 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,27 +57,67 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.animap.ui.auth.Role
+import com.example.animap.ui.components.AniMapButton
+import com.example.animap.ui.components.OnboardingStepBar
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandAmber
+import com.example.animap.ui.theme.BrandOrange
+import com.example.animap.ui.theme.BrandTeal
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkMuted
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SurfaceWhite
 
-private data class Tip(val icon: ImageVector, val tile: Color, val title: String, val body: String)
+private data class Tip(
+    val icon: ImageVector,
+    val tileColor: Color,
+    val title: String,
+    val body: String,
+)
 
 private fun tipsFor(role: Role): List<Tip> = when (role) {
     Role.VOLUNTEER -> listOf(
-        Tip(Icons.Outlined.Map, OnbColors.Teal, "Find cases near you",
-            "Pins on the map show animals around you, most urgent first."),
-        Tip(Icons.Outlined.FavoriteBorder, OnbColors.Amber, "Claim a case",
-            "Tap Claim so others know you're on it. You can release it any time."),
-        Tip(Icons.Outlined.Notifications, OnbColors.Orange, "Update as you go",
-            "Mark en route, treated or rescued so reporters see progress."),
+        Tip(
+            icon = Icons.Outlined.Map,
+            tileColor = BrandTeal,
+            title = "Find cases near you",
+            body = "Pins on the map show animals around you, most urgent first.",
+        ),
+        Tip(
+            icon = Icons.Outlined.FavoriteBorder,
+            tileColor = BrandAmber,
+            title = "Claim a case",
+            body = "Tap Claim so others know you're on it. You can release it any time.",
+        ),
+        Tip(
+            icon = Icons.Outlined.Notifications,
+            tileColor = BrandOrange,
+            title = "Update as you go",
+            body = "Mark en route, treated or rescued so reporters see progress.",
+        ),
     )
     Role.REPORTER -> listOf(
-        Tip(Icons.Outlined.PhotoCamera, OnbColors.Amber, "Report in seconds",
-            "Snap a photo, confirm the spot and send. No signal? It saves and sends later."),
-        Tip(Icons.Outlined.Map, OnbColors.Teal, "See what's nearby",
-            "Pins on the map show animals around you by urgency."),
-        Tip(Icons.Outlined.Notifications, OnbColors.Orange, "Follow your reports",
-            "Get updates as volunteers claim and respond."),
+        Tip(
+            icon = Icons.Outlined.PhotoCamera,
+            tileColor = BrandAmber,
+            title = "Report in seconds",
+            body = "Snap a photo, confirm the spot and send. No signal? It saves and sends later.",
+        ),
+        Tip(
+            icon = Icons.Outlined.Map,
+            tileColor = BrandTeal,
+            title = "See what's nearby",
+            body = "Pins on the map show animals around you by urgency.",
+        ),
+        Tip(
+            icon = Icons.Outlined.Notifications,
+            tileColor = BrandOrange,
+            title = "Follow your reports",
+            body = "Get updates as volunteers claim and respond.",
+        ),
     )
 }
 
@@ -92,37 +134,46 @@ fun ReadyScreen(
     }
 
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(OnbColors.Cream)
+            .background(Cream)
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
         Column(
-            Modifier
+            modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            StepBar(activeStep = 2)
+            OnboardingStepBar(activeStep = 2)
             Spacer(Modifier.height(24.dp))
 
             var shown by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { shown = true }
-            AnimatedVisibility(shown, enter = fadeIn() + scaleIn(initialScale = 0.85f)) { Hero() }
+            AnimatedVisibility(
+                visible = shown,
+                enter = fadeIn() + scaleIn(initialScale = 0.85f),
+            ) {
+                Hero()
+            }
 
             Spacer(Modifier.height(16.dp))
             Text(
-                "You're all set!",
+                text = "You're all set!",
                 modifier = Modifier.semantics { heading() },
-                color = OnbColors.Ink, fontSize = 32.sp, lineHeight = 38.sp,
-                fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = InkBrown,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                subtitle,
-                color = OnbColors.Muted, fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
+                text = subtitle,
+                style = MaterialTheme.typography.bodyLarge,
+                color = InkMuted,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
 
@@ -133,7 +184,12 @@ fun ReadyScreen(
         }
 
         Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-            ChunkyButton("Let's go!", OnbColors.Teal, OnbColors.TealDark, onClick = onStart)
+            AniMapButton(
+                text = "Let's go!",
+                containerColor = BrandTeal,
+                height = 54.dp,
+                onClick = onStart,
+            )
         }
     }
 }
@@ -142,72 +198,156 @@ fun ReadyScreen(
 private fun Hero() {
     val transition = rememberInfiniteTransition(label = "pulse")
     val ringScale by transition.animateFloat(
-        initialValue = 1f, targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = LinearOutSlowInEasing), RepeatMode.Restart),
+        initialValue = 1f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = LinearOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
         label = "ringScale",
     )
     val ringAlpha by transition.animateFloat(
-        initialValue = 0.35f, targetValue = 0f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = LinearOutSlowInEasing), RepeatMode.Restart),
+        initialValue = 0.35f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = LinearOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
         label = "ringAlpha",
     )
 
-    Box(Modifier.size(232.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier.size(232.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         // Radar-style pulse
         Box(
-            Modifier
+            modifier = Modifier
                 .size(150.dp)
-                .graphicsLayer { scaleX = ringScale; scaleY = ringScale; alpha = ringAlpha }
+                .graphicsLayer {
+                    scaleX = ringScale
+                    scaleY = ringScale
+                    alpha = ringAlpha
+                }
                 .clip(CircleShape)
-                .background(OnbColors.Teal)
+                .background(BrandTeal)
         )
-        Box(Modifier.size(176.dp).clip(CircleShape).background(OnbColors.TealTint))
         Box(
-            Modifier.size(124.dp).clip(CircleShape).background(OnbColors.Teal),
+            modifier = Modifier
+                .size(176.dp)
+                .clip(CircleShape)
+                .background(BrandTealTint)
+        )
+        Box(
+            modifier = Modifier
+                .size(124.dp)
+                .clip(CircleShape)
+                .background(BrandTeal),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Outlined.Pets, contentDescription = null, tint = OnbColors.Ink, modifier = Modifier.size(64.dp)) }
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Pets,
+                contentDescription = null,
+                tint = InkBrown,
+                modifier = Modifier.size(64.dp),
+            )
+        }
 
-        FloatingBadge(Icons.Outlined.Notifications, OnbColors.Orange, Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 16.dp))
-        FloatingBadge(Icons.Outlined.LocationOn, OnbColors.Amber, Modifier.align(Alignment.BottomStart).offset(x = 8.dp, y = (-16).dp))
+        FloatingBadge(
+            icon = Icons.Outlined.Notifications,
+            color = BrandOrange,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = (-8).dp, y = 16.dp),
+        )
+        FloatingBadge(
+            icon = Icons.Outlined.LocationOn,
+            color = BrandAmber,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = 8.dp, y = (-16).dp),
+        )
     }
 }
 
 @Composable
-private fun FloatingBadge(icon: ImageVector, color: Color, modifier: Modifier) {
+private fun FloatingBadge(
+    icon: ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
     Box(
-        modifier.size(48.dp).clip(CircleShape).background(color).border(3.dp, OnbColors.Cream, CircleShape),
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(BorderStroke(3.dp, Cream), CircleShape),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = OnbColors.Ink, modifier = Modifier.size(24.dp)) }
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = InkBrown,
+            modifier = Modifier.size(24.dp),
+        )
+    }
 }
 
 @Composable
 private fun TipRow(tip: Tip) {
     val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color.White)
-            .border(1.dp, OnbColors.SandBorder, shape)
+            .background(SurfaceWhite)
+            .border(BorderStroke(1.dp, OutlineSoft), shape)
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(tip.tile),
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tip.tileColor),
             contentAlignment = Alignment.Center,
-        ) { Icon(tip.icon, contentDescription = null, tint = OnbColors.Ink, modifier = Modifier.size(22.dp)) }
+        ) {
+            Icon(
+                imageVector = tip.icon,
+                contentDescription = null,
+                tint = InkBrown,
+                modifier = Modifier.size(22.dp),
+            )
+        }
         Column(Modifier.weight(1f)) {
-            Text(tip.title, color = OnbColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = tip.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = InkBrown,
+            )
             Spacer(Modifier.height(2.dp))
-            Text(tip.body, color = OnbColors.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            Text(
+                text = tip.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkMuted,
+            )
         }
     }
 }
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 880)
 @Composable
-private fun ReadyReporterPreview() = ReadyScreen(role = Role.REPORTER, onStart = {})
+private fun ReadyReporterPreview() {
+    AniMapTheme {
+        ReadyScreen(role = Role.REPORTER, onStart = {})
+    }
+}
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 880)
 @Composable
-private fun ReadyVolunteerPreview() = ReadyScreen(role = Role.VOLUNTEER, onStart = {})
+private fun ReadyVolunteerPreview() {
+    AniMapTheme {
+        ReadyScreen(role = Role.VOLUNTEER, onStart = {})
+    }
+}

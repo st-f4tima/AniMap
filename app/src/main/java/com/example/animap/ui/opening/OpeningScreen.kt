@@ -1,5 +1,6 @@
 package com.example.animap.ui.opening
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +14,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,9 +32,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.BrandOrange
 import com.example.animap.ui.theme.LinkOrange
+import com.example.animap.ui.theme.TitleFontFamily
 
 @Composable
 fun OpeningScreen(
@@ -49,8 +49,8 @@ fun OpeningScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Map, pins, dog and cat
-        OpeningArtwork(modifier = Modifier.fillMaxSize())
+        // Pastel vector map, floating pins, and transparent-background dog + cat
+        OpeningArtwork(modifier = Modifier.align(Alignment.TopCenter))
 
         // "Finding rescues near you..." pill
         Surface(
@@ -80,7 +80,7 @@ fun OpeningScreen(
             }
         }
 
-        // Bottom sheet (starts at 58% of the screen height, matching the artwork)
+        // Bottom sheet (kept matching your layout)
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -98,7 +98,7 @@ fun OpeningScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Wordmark: "Ani" in brown, "Map" in orange
+                // Wordmark in Otomanopee One: "Ani" in InkBrown, "Map" in BrandOrange
                 Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground)) {
@@ -109,13 +109,15 @@ fun OpeningScreen(
                         }
                     },
                     style = MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 40.sp,
-                        lineHeight = 48.sp
+                        fontFamily = TitleFontFamily,
+                        fontSize = 42.sp,
+                        lineHeight = 50.sp
                     )
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
+                // Subtitle in Nunito
                 Text(
                     text = "See an animal in need? Alert your neighbors in seconds.",
                     style = MaterialTheme.typography.bodyLarge,
@@ -125,32 +127,15 @@ fun OpeningScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Teal button with a darker "bottom edge"
-                Box(modifier = Modifier.fillMaxWidth().height(60.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .background(Color(0xFF3F9A95), CircleShape)
-                    )
-                    Button(
-                        onClick = onGetStarted,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary
-                        )
-                    ) {
-                        Text(
-                            text = "Get started",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                }
+                // Uses your tactile AniMapButton with the teal + darker lip palette
+                AniMapButton(
+                    text = "Get started",
+                    onClick = onGetStarted,
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    height = 56.dp,
+                )
 
                 Spacer(modifier = Modifier.height(4.dp))
 

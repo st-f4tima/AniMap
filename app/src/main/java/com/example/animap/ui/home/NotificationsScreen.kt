@@ -3,20 +3,41 @@ package com.example.animap.ui.home
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,10 +46,28 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.animap.ui.components.AniMapButton
-import com.example.animap.ui.theme.*
+import com.example.animap.ui.components.AniMapIconButton
+import com.example.animap.ui.components.AniMapIconCircle
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandTeal
+import com.example.animap.ui.theme.BrandTealDark
+import com.example.animap.ui.theme.BrandTealDeep
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.ErrorRed
+import com.example.animap.ui.theme.ErrorRedTint
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkMuted
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SuccessGreen
+import com.example.animap.ui.theme.SuccessGreenTint
+import com.example.animap.ui.theme.SurfaceLow
+import com.example.animap.ui.theme.SurfaceWhite
+import com.example.animap.ui.theme.Warning
+import com.example.animap.ui.theme.WarningContainer
 
 enum class NotificationCategory {
     CLAIM_UPDATE,
@@ -91,27 +130,17 @@ fun NotificationsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Surface(
+                    AniMapIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
                         onClick = onBack,
-                        shape = CircleShape,
-                        color = Color(0xFFFFFDF9),
-                        border = BorderStroke(1.dp, OutlineSoft),
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = InkBrown,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
+                    )
 
                     Column {
                         Text(
                             text = "Notifications",
                             style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
                             color = InkBrown
                         )
                         Text(
@@ -122,7 +151,7 @@ fun NotificationsScreen(
                             },
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = InkBrownSoft
+                            color = InkMuted
                         )
                     }
                 }
@@ -131,7 +160,7 @@ fun NotificationsScreen(
                     Surface(
                         onClick = onMarkAllRead,
                         shape = CircleShape,
-                        color = BrandSand.copy(alpha = 0.7f)
+                        color = BrandTealTint
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -141,14 +170,14 @@ fun NotificationsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.DoneAll,
                                 contentDescription = null,
-                                tint = InkBrown,
+                                tint = BrandTealDeep,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "Mark all read",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = InkBrown
+                                color = BrandTealDeep
                             )
                         }
                     }
@@ -168,7 +197,6 @@ fun NotificationsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Filter Chips Row
             item {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -179,7 +207,7 @@ fun NotificationsScreen(
                         Surface(
                             onClick = { selectedFilter = filter },
                             shape = CircleShape,
-                            color = if (isSelected) BrandOrange else Color(0xFFFFFDF9),
+                            color = if (isSelected) BrandTealDeep else SurfaceWhite,
                             border = if (isSelected) null else BorderStroke(1.dp, OutlineSoft)
                         ) {
                             Text(
@@ -190,7 +218,7 @@ fun NotificationsScreen(
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (isSelected) Color.White else InkBrown,
+                                color = if (isSelected) SurfaceWhite else InkBrown,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
@@ -228,35 +256,28 @@ private fun NotificationItemCard(
     val (iconBg, iconTint, iconVector) = notificationVisuals(notification.category)
 
     Surface(
-        color = if (notification.isUnread) Color(0xFFFFFBF4) else Color(0xFFFFFDF9),
+        color = if (notification.isUnread) SurfaceLow else SurfaceWhite,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(
             width = if (notification.isUnread) 1.5.dp else 1.dp,
-            color = if (notification.isUnread) BrandOrange.copy(alpha = 0.55f) else OutlineSoft
+            color = if (notification.isUnread) BrandTealDark.copy(alpha = 0.65f) else OutlineSoft
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(iconBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = iconVector,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            AniMapIconCircle(
+                icon = iconVector,
+                containerColor = iconBg,
+                contentColor = iconTint,
+                size = 44.dp,
+                iconSize = 22.dp,
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -283,7 +304,7 @@ private fun NotificationItemCard(
                             modifier = Modifier
                                 .size(9.dp)
                                 .clip(CircleShape)
-                                .background(BrandOrange)
+                                .background(BrandTealDark)
                         )
                     }
                 }
@@ -292,7 +313,7 @@ private fun NotificationItemCard(
                     text = notification.body,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = InkBrownSoft,
+                    color = InkMuted,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -304,17 +325,17 @@ private fun NotificationItemCard(
                 ) {
                     Text(
                         text = notification.timeLabel,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
-                        color = InkBrownSoft
+                        color = InkMuted
                     )
 
                     if (notification.reportId != null) {
                         Text(
                             text = "· Tap to view report",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = LinkOrange
+                            color = BrandTealDeep
                         )
                     }
                 }
@@ -329,7 +350,7 @@ private fun EmptyNotificationsCard(
     onExploreNearby: () -> Unit
 ) {
     Surface(
-        color = Color(0xFFFFFDF9),
+        color = SurfaceWhite,
         shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, OutlineSoft),
         modifier = Modifier
@@ -341,20 +362,13 @@ private fun EmptyNotificationsCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.NotificationsNone,
-                    contentDescription = null,
-                    tint = Color(0xFF176661),
-                    modifier = Modifier.size(28.dp)
-                )
-            }
+            AniMapIconCircle(
+                icon = Icons.Outlined.NotificationsNone,
+                containerColor = BrandTealTint,
+                contentColor = BrandTealDeep,
+                size = 56.dp,
+                iconSize = 28.dp,
+            )
 
             Text(
                 text = when (filter) {
@@ -363,6 +377,7 @@ private fun EmptyNotificationsCard(
                     NotificationFilter.MY_REPORTS -> "No updates on your reports yet"
                 },
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 color = InkBrown,
                 textAlign = TextAlign.Center
             )
@@ -370,7 +385,7 @@ private fun EmptyNotificationsCard(
             Text(
                 text = "When a volunteer claims your report, logs a rescue outcome, or a critical alert appears nearby, you'll see it here.",
                 style = MaterialTheme.typography.bodySmall,
-                color = InkBrownSoft,
+                color = InkMuted,
                 textAlign = TextAlign.Center
             )
 
@@ -379,7 +394,7 @@ private fun EmptyNotificationsCard(
             AniMapButton(
                 text = "Back to nearby reports",
                 onClick = onExploreNearby,
-                containerColor = BrandOrange,
+                containerColor = BrandTeal,
                 height = 46.dp,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -390,24 +405,54 @@ private fun EmptyNotificationsCard(
 private fun notificationVisuals(category: NotificationCategory): Triple<Color, Color, ImageVector> {
     return when (category) {
         NotificationCategory.CLAIM_UPDATE -> Triple(
-            Color(0xFFCBEFEC),
-            Color(0xFF176661),
+            BrandTealTint,
+            BrandTealDeep,
             Icons.Rounded.FavoriteBorder
         )
         NotificationCategory.CRITICAL_NEARBY -> Triple(
-            ErrorContainer,
-            Color(0xFFA92B2B),
+            ErrorRedTint,
+            ErrorRed,
             Icons.Rounded.WarningAmber
         )
         NotificationCategory.RESOLVED_OUTCOME -> Triple(
-            SuccessContainer,
-            Success,
+            SuccessGreenTint,
+            SuccessGreen,
             Icons.Rounded.CheckCircle
         )
         NotificationCategory.SYNC_REMINDER -> Triple(
             WarningContainer,
             Warning,
             Icons.Outlined.CloudUpload
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NotificationsBluePreview() {
+    AniMapTheme {
+        NotificationsScreen(
+            notifications = listOf(
+                AppNotification(
+                    id = "1",
+                    title = "Volunteer claimed your report",
+                    body = "Maya is en route to help the injured tabby near San Pablo Plaza.",
+                    timeLabel = "5 min ago",
+                    category = NotificationCategory.CLAIM_UPDATE,
+                    reportId = "rep_1",
+                    isUnread = true,
+                    isOwnReportUpdate = true
+                ),
+                AppNotification(
+                    id = "2",
+                    title = "Critical report 0.6 km away",
+                    body = "Limping puppy spotted near the wet market entrance.",
+                    timeLabel = "22 min ago",
+                    category = NotificationCategory.CRITICAL_NEARBY,
+                    reportId = "rep_2",
+                    isUnread = true
+                )
+            )
         )
     }
 }

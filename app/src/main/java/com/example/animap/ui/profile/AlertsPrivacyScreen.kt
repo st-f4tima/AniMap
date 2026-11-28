@@ -2,28 +2,59 @@ package com.example.animap.ui.profile
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.animap.data.repository.ReportRepository
 import com.example.animap.data.repository.UserPreferences
 import com.example.animap.ui.components.AniMapButton
-import com.example.animap.ui.theme.*
+import com.example.animap.ui.components.AniMapIconCircle
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandTeal
+import com.example.animap.ui.theme.BrandTealDark
+import com.example.animap.ui.theme.BrandTealDeep
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkBrownSoft
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SurfaceWhite
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
@@ -34,9 +65,14 @@ fun AlertsPrivacyScreen(
     onSave: (ProfileUiState) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
     val scope = rememberCoroutineScope()
-    val repository = remember(context) { ReportRepository(context.applicationContext) }
-    val currentUid = remember { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }
+    val repository = remember(context, isPreview) {
+        if (isPreview) null else ReportRepository(context.applicationContext)
+    }
+    val currentUid = remember(isPreview) {
+        if (isPreview) "" else runCatching { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }.getOrDefault("")
+    }
 
     var criticalAlertsOnly by remember(state.criticalAlertsOnly) { mutableStateOf(state.criticalAlertsOnly) }
     var updatesOnMyReports by remember(state.updatesOnMyReports) { mutableStateOf(state.updatesOnMyReports) }
@@ -48,45 +84,11 @@ fun AlertsPrivacyScreen(
     Scaffold(
         containerColor = Cream,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    onClick = onBack,
-                    shape = CircleShape,
-                    color = Color(0xFFFFFDF9),
-                    border = BorderStroke(1.dp, OutlineSoft),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = InkBrown,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-
-                Column {
-                    Text(
-                        text = "Alerts & privacy",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = InkBrown
-                    )
-                    Text(
-                        text = "Notification preferences & pin visibility",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = InkBrownSoft
-                    )
-                }
-            }
+            ProfileTopBar(
+                title = "Alerts & privacy",
+                subtitle = "Notification preferences & pin visibility",
+                onBack = onBack,
+            )
         },
         bottomBar = {
             Surface(
@@ -111,7 +113,7 @@ fun AlertsPrivacyScreen(
                             )
                             scope.launch {
                                 isSaving = true
-                                if (currentUid.isNotBlank()) {
+                                if (currentUid.isNotBlank() && repository != null) {
                                     repository.saveUserPreferences(
                                         uid = currentUid,
                                         prefs = UserPreferences(
@@ -143,7 +145,7 @@ fun AlertsPrivacyScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. Alerts Card
-            PreferencesCard(title = "Nearby alerts") {
+            ProfileSectionCard(title = "Nearby alerts") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -165,8 +167,8 @@ fun AlertsPrivacyScreen(
 
                     Surface(
                         shape = CircleShape,
-                        color = SurfaceMid,
-                        border = BorderStroke(1.dp, OutlineSoft)
+                        color = BrandTealTint,
+                        border = BorderStroke(1.dp, BrandTealDark.copy(alpha = 0.35f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -176,14 +178,14 @@ fun AlertsPrivacyScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Lock,
                                 contentDescription = null,
-                                tint = InkBrownSoft,
+                                tint = BrandTealDeep,
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = "${ReportRepository.FIXED_ALERT_RADIUS_KM} km",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = InkBrown
+                                color = BrandTealDeep
                             )
                         }
                     }
@@ -209,7 +211,7 @@ fun AlertsPrivacyScreen(
             }
 
             // 2. Location Privacy Card
-            PreferencesCard(title = "Location privacy") {
+            ProfileSectionCard(title = "Location privacy") {
                 PreferenceSwitchRow(
                     title = "Show approximate location publicly",
                     subtitle = "Public pins show an area, not a street address",
@@ -218,8 +220,9 @@ fun AlertsPrivacyScreen(
                 )
 
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                    color = BrandTealTint.copy(alpha = 0.55f),
                     shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BrandTealDark.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -227,11 +230,12 @@ fun AlertsPrivacyScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Shield,
-                            contentDescription = null,
-                            tint = Color(0xFF176661),
-                            modifier = Modifier.size(20.dp)
+                        AniMapIconCircle(
+                            icon = Icons.Outlined.Shield,
+                            containerColor = SurfaceWhite,
+                            contentColor = BrandTealDeep,
+                            size = 34.dp,
+                            iconSize = 18.dp,
                         )
                         Text(
                             text = "Your exact location is only shared with the volunteer who claims your report.",
@@ -242,31 +246,6 @@ fun AlertsPrivacyScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun PreferencesCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Surface(
-        color = Color(0xFFFFFDF9),
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, OutlineSoft),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = InkBrown
-            )
-            content()
         }
     }
 }
@@ -302,11 +281,25 @@ private fun PreferenceSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF1E7E78),
-                uncheckedThumbColor = Color.White,
+                checkedThumbColor = SurfaceWhite,
+                checkedTrackColor = BrandTealDeep,
+                uncheckedThumbColor = SurfaceWhite,
                 uncheckedTrackColor = OutlineSoft,
                 uncheckedBorderColor = Color.Transparent
+            )
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AlertsPrivacyScreenPreview() {
+    AniMapTheme {
+        AlertsPrivacyScreen(
+            state = ProfileUiState(
+                criticalAlertsOnly = false,
+                updatesOnMyReports = true,
+                approximateLocationPublic = true,
             )
         )
     }

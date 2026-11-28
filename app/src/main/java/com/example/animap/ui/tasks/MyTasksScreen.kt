@@ -1,43 +1,37 @@
 package com.example.animap.ui.tasks
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.NearMe
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.animap.data.model.Report
-import com.example.animap.data.repository.ExactReportLocation
 import com.example.animap.data.repository.ReportRepository
 import com.example.animap.ui.components.AniMapBottomBar
-import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.detail.ResolutionAction
-import com.example.animap.ui.home.ReportThumbnail
-import com.example.animap.ui.theme.*
-import com.google.firebase.Timestamp
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkBrownSoft
+import kotlinx.coroutines.flow.flowOf
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 enum class TaskTab(val label: String) {
     ACTIVE("Active"),
@@ -60,14 +54,17 @@ fun MyTasksScreen(
     onNavigateTab: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { ReportRepository(context.applicationContext) }
+    val isPreview = LocalInspectionMode.current
+    val repository = remember(context, isPreview) {
+        if (isPreview) null else ReportRepository(context.applicationContext)
+    }
 
     val queriedTasks by remember(repository, currentUserId) {
-        repository.observeMyTasks(currentUserId)
+        repository?.observeMyTasks(currentUserId) ?: flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val queriedMyReports by remember(repository, currentUserId) {
-        repository.observeMyReports(currentUserId)
+        repository?.observeMyReports(currentUserId) ?: flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val distanceLookup = remember(allReports) {
@@ -220,572 +217,63 @@ fun MyTasksScreen(
     }
 }
 
+private fun previewTasksList(): List<Report> = listOf(
+    Report(
+        id = "task_active_1",
+        animal = "DOG",
+        condition = "INJURED",
+        severity = "CRITICAL",
+        status = "IN_PROGRESS",
+        lat = 14.0682,
+        lng = 121.3256,
+        reporterId = "user_other",
+        claimedById = "user_me",
+        distanceKm = 0.6,
+    ),
+    Report(
+        id = "task_done_1",
+        animal = "CAT",
+        condition = "HUNGRY",
+        severity = "LOW",
+        status = "FED",
+        lat = 14.0701,
+        lng = 121.3210,
+        reporterId = "user_other",
+        claimedById = "user_me",
+        distanceKm = 1.1,
+    ),
+    Report(
+        id = "report_mine_1",
+        animal = "DOG",
+        condition = "LOST",
+        severity = "HIGH",
+        status = "NEEDS_HELP",
+        lat = 14.0660,
+        lng = 121.3280,
+        reporterId = "user_me",
+        claimedById = null,
+        distanceKm = 0.2,
+    ),
+)
+
+@Preview(showBackground = true, name = "1. Populated Tasks")
 @Composable
-private fun TasksTabBar(
-    selectedTab: TaskTab,
-    activeCount: Int,
-    completedCount: Int,
-    myReportsCount: Int,
-    onSelectTab: (TaskTab) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(SurfaceMid)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        TaskTab.entries.forEach { tab ->
-            val isSelected = tab == selectedTab
-            val count = when (tab) {
-                TaskTab.ACTIVE -> activeCount
-                TaskTab.COMPLETED -> completedCount
-                TaskTab.MY_REPORTS -> myReportsCount
-            }
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) Color.White else Color.Transparent)
-                    .clickable { onSelectTab(tab) }
-                    .padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = tab.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (isSelected) InkBrown else InkBrownSoft,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (count > 0) {
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected && tab == TaskTab.ACTIVE) BrandOrange
-                                else SurfaceHigh
-                            )
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "$count",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelected && tab == TaskTab.ACTIVE) Color.White else InkBrown
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActiveTaskCard(
-    report: Report,
-    currentUserId: String,
-    repository: ReportRepository,
-    onCardClick: () -> Unit,
-    onNavigateClick: (ExactReportLocation?) -> Unit,
-    onCompleteClick: () -> Unit,
-    onReleaseClick: () -> Unit
-) {
-    var exactLocation by remember(report.id, currentUserId) {
-        mutableStateOf<ExactReportLocation?>(null)
-    }
-
-    LaunchedEffect(report.id, report.claimedById, currentUserId) {
-        exactLocation = repository.getExactLocationIfAuthorized(
-            reportId = report.id,
-            reporterUid = report.reporterId,
-            claimedById = report.claimedById,
-            currentUserUid = currentUserId,
+private fun MyTasksPopulatedPreview() {
+    AniMapTheme {
+        MyTasksScreen(
+            allReports = previewTasksList(),
+            currentUserId = "user_me",
         )
     }
-
-    val displayLat = exactLocation?.lat ?: report.lat
-    val displayLng = exactLocation?.lng ?: report.lng
-
-    Surface(
-        color = Color(0xFFFFFDF9),
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, OutlineSoft),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCardClick() }
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ReportThumbnail(
-                    photoUrl = report.photoUrl,
-                    animal = report.animal,
-                    isInjured = report.severityLabel == "Critical",
-                    modifier = Modifier.size(68.dp)
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val (sevBg, sevText) = severityColors(report.severityLabel)
-                        Surface(color = sevBg, shape = RoundedCornerShape(6.dp)) {
-                            Text(
-                                text = report.severityLabel,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = sevText,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-
-                        Surface(color = BrandTeal, shape = RoundedCornerShape(6.dp)) {
-                            Text(
-                                text = "In progress · you",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = InkBrown,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = report.displayTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = InkBrown,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    val distLabel = report.distanceKm?.let {
-                        if (it < 0.05) "Here" else String.format(Locale.US, "%.1f km away", it)
-                    } ?: "Pinned location unlocked"
-
-                    Text(
-                        text = "$distLabel · Reported ${formatRelativeTime(report.createdAt)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkBrownSoft
-                    )
-                }
-            }
-
-            Surface(
-                color = SuccessContainer.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LockOpen,
-                            contentDescription = null,
-                            tint = Success,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = String.format(Locale.US, "%.4f, %.4f", displayLat, displayLng),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Success,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    AniMapButton(
-                        text = "Navigate",
-                        onClick = { onNavigateClick(exactLocation) },
-                        containerColor = BrandSand,
-                        leadingIcon = Icons.Rounded.NearMe,
-                        height = 34.dp,
-                        lipDepth = 3.dp,
-                        modifier = Modifier.width(116.dp)
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AniMapButton(
-                    text = "Release",
-                    onClick = onReleaseClick,
-                    containerColor = Cream,
-                    shadowColor = Color(0xFFA92B2B),
-                    contentColor = Color(0xFFA92B2B),
-                    borderColor = Color(0xFFA92B2B),
-                    leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                    height = 40.dp,
-                    lipDepth = 3.dp,
-                    modifier = Modifier.weight(0.38f)
-                )
-
-                AniMapButton(
-                    text = "Log outcome",
-                    onClick = onCompleteClick,
-                    containerColor = BrandOrange,
-                    leadingIcon = Icons.Rounded.CheckCircle,
-                    height = 40.dp,
-                    lipDepth = 3.dp,
-                    modifier = Modifier.weight(0.62f)
-                )
-            }
-        }
-    }
 }
 
+@Preview(showBackground = true, name = "2. Empty Tasks")
 @Composable
-private fun CompletedTaskCard(
-    report: Report,
-    onCardClick: () -> Unit
-) {
-    Surface(
-        color = Color(0xFFFFFDF9),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, OutlineSoft),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCardClick() }
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            ReportThumbnail(
-                photoUrl = report.photoUrl,
-                animal = report.animal,
-                isInjured = false,
-                modifier = Modifier.size(64.dp)
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = report.displayTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = InkBrown,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        color = SuccessContainer,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = Success,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = report.statusLabel.replace('_', ' '),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Success
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "· ${formatRelativeTime(report.createdAt)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkBrownSoft
-                    )
-                }
-            }
-        }
+private fun MyTasksEmptyPreview() {
+    AniMapTheme {
+        MyTasksScreen(
+            allReports = emptyList(),
+            currentUserId = "user_me",
+        )
     }
-}
-
-@Composable
-private fun SubmittedReportCard(
-    report: Report,
-    onCardClick: () -> Unit
-) {
-    val isClaimed = !report.claimedById.isNullOrBlank()
-    val isResolved = report.status.uppercase(Locale.US) in CompletedStatuses
-
-    Surface(
-        color = Color(0xFFFFFDF9),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, OutlineSoft),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCardClick() }
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            ReportThumbnail(
-                photoUrl = report.photoUrl,
-                animal = report.animal,
-                isInjured = report.severityLabel == "Critical",
-                modifier = Modifier.size(64.dp)
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    text = report.displayTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = InkBrown,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val (sevBg, sevText) = severityColors(report.severityLabel)
-                    Surface(color = sevBg, shape = RoundedCornerShape(6.dp)) {
-                        Text(
-                            text = report.severityLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = sevText,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-
-                    val (statusBg, statusFg, statusText) = when {
-                        isResolved -> Triple(SuccessContainer, Success, report.statusLabel.replace('_', ' '))
-                        isClaimed -> Triple(
-                            MaterialTheme.colorScheme.secondaryContainer,
-                            Color(0xFF176661),
-                            "Volunteer helping"
-                        )
-                        else -> Triple(SurfaceMid, InkBrownSoft, "Awaiting volunteer")
-                    }
-
-                    Surface(color = statusBg, shape = RoundedCornerShape(6.dp)) {
-                        Text(
-                            text = statusText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusFg,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Submitted ${formatRelativeTime(report.createdAt)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkBrownSoft
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyTasksState(
-    tab: TaskTab,
-    onExploreNearby: () -> Unit,
-    onCreateReport: () -> Unit
-) {
-    Surface(
-        color = Color(0xFFFFFDF9),
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, OutlineSoft),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 36.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = when (tab) {
-                        TaskTab.ACTIVE -> Icons.Rounded.FavoriteBorder
-                        TaskTab.COMPLETED -> Icons.Rounded.CheckCircle
-                        TaskTab.MY_REPORTS -> Icons.Outlined.Pets
-                    },
-                    contentDescription = null,
-                    tint = Color(0xFF176661),
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-
-            Text(
-                text = when (tab) {
-                    TaskTab.ACTIVE -> "No active tasks right now"
-                    TaskTab.COMPLETED -> "No completed rescues yet"
-                    TaskTab.MY_REPORTS -> "You haven't submitted any reports"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = InkBrown,
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = when (tab) {
-                    TaskTab.ACTIVE -> "Claim an unclaimed animal report from Nearby reports or the Map to unlock its exact location and start helping."
-                    TaskTab.COMPLETED -> "Once you mark an active task as Fed, Treated, or Rescued, it will appear here in your rescue log."
-                    TaskTab.MY_REPORTS -> "Spot an animal in need? Tap the + button below to alert nearby volunteers."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = InkBrownSoft,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            AniMapButton(
-                text = if (tab == TaskTab.MY_REPORTS) "Report an animal" else "Browse nearby reports",
-                onClick = if (tab == TaskTab.MY_REPORTS) onCreateReport else onExploreNearby,
-                containerColor = BrandOrange,
-                height = 46.dp,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickCompleteDialog(
-    report: Report,
-    onDismiss: () -> Unit,
-    onConfirm: (ResolutionAction) -> Unit
-) {
-    var selected by remember { mutableStateOf(ResolutionAction.FED) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Cream,
-        title = {
-            Text(
-                text = "Log outcome",
-                style = MaterialTheme.typography.titleLarge,
-                color = InkBrown
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "How did you help ${report.displayTitle.lowercase()}?",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkBrownSoft
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ResolutionAction.entries.forEach { action ->
-                        val isSelected = action == selected
-                        Surface(
-                            onClick = { selected = action },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) BrandOrange.copy(alpha = 0.18f) else Color.White,
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) BrandOrange else OutlineSoft
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = action.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = InkBrown
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            AniMapButton(
-                text = "Save status",
-                onClick = { onConfirm(selected) },
-                containerColor = BrandTeal,
-                height = 40.dp,
-                lipDepth = 3.dp,
-                modifier = Modifier.width(126.dp)
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = InkBrownSoft)
-            }
-        }
-    )
-}
-
-private fun severityColors(severityLabel: String): Pair<Color, Color> {
-    return when (severityLabel) {
-        "Critical" -> Color(0xFFA92B2B) to Color.White
-        "High" -> BrandOrange to Color.White
-        "Low" -> BrandYellow to InkBrown
-        "Missing" -> BrandSand to InkBrown
-        else -> SurfaceHigh to InkBrown
-    }
-}
-
-private fun formatRelativeTime(timestamp: Timestamp?): String {
-    if (timestamp == null) return "just now"
-    val diffMillis = System.currentTimeMillis() - timestamp.toDate().time
-    if (diffMillis < 60_000L) return "just now"
-    val minutes = TimeUnit.MILLISECONDS.toMinutes(diffMillis)
-    if (minutes < 60) return "$minutes min ago"
-    val hours = TimeUnit.MILLISECONDS.toHours(diffMillis)
-    if (hours < 24) return "$hours h ago"
-    val days = TimeUnit.MILLISECONDS.toDays(diffMillis)
-    return "$days d ago"
 }

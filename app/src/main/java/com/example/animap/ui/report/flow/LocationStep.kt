@@ -5,7 +5,18 @@ import android.graphics.drawable.BitmapDrawable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,24 +32,45 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.animap.BuildConfig
+import com.example.animap.ui.components.AniMapIconButton
 import com.example.animap.ui.map.MapIcons
-import com.example.animap.ui.theme.BrandSand
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandTealDeep
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.ErrorContainer
+import com.example.animap.ui.theme.ErrorRed
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.Success
+import com.example.animap.ui.theme.SuccessContainer
+import com.example.animap.ui.theme.SurfaceMid
+import com.example.animap.ui.theme.SurfaceWhite
 import kotlinx.coroutines.delay
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapListener
@@ -63,20 +95,21 @@ internal fun LocationStep(
     onPermissionResult: () -> Unit,
 ) {
     val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val colors = MaterialTheme.colorScheme
 
-    var hasPermission by remember { mutableStateOf(hasLocationPermission(context)) }
+    var hasPermission by remember { mutableStateOf(!isPreview && hasLocationPermission(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         hasPermission = result.values.any { it }
         if (hasPermission) onPermissionResult()
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isPreview) {
+        if (isPreview) return@LaunchedEffect
         if (!hasPermission) {
             permissionLauncher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
                 )
             )
         } else if (state.device == null) {
@@ -88,29 +121,31 @@ internal fun LocationStep(
     val programmatic = remember { AtomicBoolean(true) }
     val currentOnCenter by rememberUpdatedState(onCenterChanged)
 
-    val mapView = remember {
-        configureReportMap(context)
-        MapView(context).apply {
-            setTileSource(buildReportTileSource())
-            setMultiTouchControls(true)
-            isTilesScaledToDpi = true
-            minZoomLevel = 3.0
-            maxZoomLevel = 19.0
-            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            // When offline and a tile isn't cached, show plain sand instead of the grey grid.
-            overlayManager.tilesOverlay.loadingBackgroundColor = android.graphics.Color.rgb(0xF3, 0xE6, 0xD6)
-            overlayManager.tilesOverlay.loadingLineColor = android.graphics.Color.TRANSPARENT
-            controller.setZoom(17.0)
-            controller.setCenter(state.pin)
-            postDelayed({ programmatic.set(false) }, 700)
+    val mapView = remember(isPreview) {
+        if (isPreview) null else {
+            configureReportMap(context)
+            MapView(context).apply {
+                setTileSource(buildReportTileSource())
+                setMultiTouchControls(true)
+                isTilesScaledToDpi = true
+                minZoomLevel = 3.0
+                maxZoomLevel = 19.0
+                zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
+                overlayManager.tilesOverlay.loadingBackgroundColor = android.graphics.Color.rgb(0xF3, 0xE6, 0xD6)
+                overlayManager.tilesOverlay.loadingLineColor = android.graphics.Color.TRANSPARENT
+                controller.setZoom(17.0)
+                controller.setCenter(state.pin)
+                postDelayed({ programmatic.set(false) }, 700)
+            }
         }
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
+        val activeMap = mapView ?: return@DisposableEffect onDispose { }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_RESUME -> activeMap.onResume()
+                Lifecycle.Event.ON_PAUSE -> activeMap.onPause()
                 else -> Unit
             }
         }
@@ -118,37 +153,40 @@ internal fun LocationStep(
         val listener = object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
                 if (!programmatic.get()) {
-                    val c = mapView.mapCenter
+                    val c = activeMap.mapCenter
                     currentOnCenter(GeoPoint(c.latitude, c.longitude))
                 }
                 return false
             }
+
             override fun onZoom(event: ZoomEvent?): Boolean = false
         }
-        mapView.addMapListener(listener)
+        activeMap.addMapListener(listener)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.removeMapListener(listener)
-            mapView.onPause()
-            mapView.onDetach()
+            activeMap.removeMapListener(listener)
+            activeMap.onPause()
+            activeMap.onDetach()
         }
     }
 
     // GPS arrived or "locate me" tapped: glide the map to the pin.
-    LaunchedEffect(state.recenterTick) {
+    LaunchedEffect(state.recenterTick, mapView) {
+        val activeMap = mapView ?: return@LaunchedEffect
         programmatic.set(true)
-        mapView.controller.animateTo(state.pin, 17.0, 350L)
+        activeMap.controller.animateTo(state.pin, 17.0, 350L)
         delay(700)
         programmatic.set(false)
     }
 
-    // Blue-dot style marker for where the phone actually is.
-    LaunchedEffect(state.device) {
-        mapView.overlays.removeAll { it is Marker }
+    // Teal-dot marker for where the phone actually is.
+    LaunchedEffect(state.device, mapView) {
+        val activeMap = mapView ?: return@LaunchedEffect
+        activeMap.overlays.removeAll { it is Marker }
         state.device?.let { device ->
             val dot = MapIcons.userDot(context)
-            mapView.overlays.add(
-                Marker(mapView).apply {
+            activeMap.overlays.add(
+                Marker(activeMap).apply {
                     position = device
                     icon = BitmapDrawable(context.resources, dot.bitmap)
                     setAnchor(dot.anchorX, dot.anchorY)
@@ -156,26 +194,45 @@ internal fun LocationStep(
                 }
             )
         }
-        mapView.invalidate()
+        activeMap.invalidate()
     }
 
     // Offline: use only the cached tiles instead of retrying the network.
-    LaunchedEffect(state.online) { mapView.setUseDataConnection(state.online) }
+    LaunchedEffect(state.online, mapView) {
+        mapView?.setUseDataConnection(state.online)
+    }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+    ) {
         Box(
             Modifier
                 .weight(1f)
                 .heightIn(min = 160.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
-                .background(BrandSand.copy(alpha = 0.5f)),
+                .background(SurfaceMid),
         ) {
-            AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+            if (mapView != null) {
+                AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(BrandTealTint.copy(alpha = 0.45f))
+                )
+            }
 
             // Fixed pin: the tip sits exactly on the map centre.
             Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(width = 24.dp, height = 8.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.22f)))
+                Box(
+                    Modifier
+                        .size(width = 24.dp, height = 8.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.22f))
+                )
                 ReportPin(Modifier.offset(y = (-29).dp))
             }
 
@@ -185,10 +242,15 @@ internal fun LocationStep(
                         .align(Alignment.Center)
                         .offset(y = (-84).dp)
                         .clip(CircleShape)
-                        .background(Color(0xE62B1D14))
+                        .background(InkBrown.copy(alpha = 0.9f))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
-                    Text("Drag to adjust", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        "Drag to adjust",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = SurfaceWhite,
+                    )
                 }
             }
 
@@ -198,23 +260,39 @@ internal fun LocationStep(
                         .align(Alignment.TopStart)
                         .padding(12.dp)
                         .clip(CircleShape)
-                        .background(Color(0xE62B1D14))
+                        .background(InkBrown.copy(alpha = 0.9f))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    Text("Offline map: saved areas only", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        "Offline map: saved areas only",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = SurfaceWhite,
+                    )
                 }
             }
 
-            RoundIconButton(
+            AniMapIconButton(
                 icon = Icons.Outlined.MyLocation,
-                description = "Use my location",
+                contentDescription = "Use my location",
+                contentColor = BrandTealDeep,
+                size = 52.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .shadow(4.dp, CircleShape),
                 onClick = {
                     if (!hasPermission) {
-                        permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                    } else onLocateMe()
+                        permissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            )
+                        )
+                    } else {
+                        onLocateMe()
+                    }
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                size = 52.dp,
             )
         }
 
@@ -227,17 +305,17 @@ internal fun LocationStep(
                 value = state.addressNote,
                 onValueChange = onAddressChange,
                 singleLine = true,
-                leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = InkBrown) },
+                leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = BrandTealDeep) },
                 trailingIcon = { Icon(Icons.Outlined.Edit, contentDescription = "Edit landmark", tint = InkBrownSoft) },
                 placeholder = { Text("Add a landmark, like “near the bus stop”", color = InkBrownSoft.copy(alpha = 0.6f)) },
                 textStyle = TextStyle(fontWeight = FontWeight.Bold, color = InkBrown),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
-                    focusedBorderColor = colors.secondary,
-                    unfocusedBorderColor = colors.outlineVariant,
-                    cursorColor = colors.secondary,
+                    focusedContainerColor = SurfaceWhite,
+                    unfocusedContainerColor = SurfaceWhite,
+                    focusedBorderColor = BrandTealDeep,
+                    unfocusedBorderColor = OutlineSoft,
+                    cursorColor = BrandTealDeep,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -246,7 +324,8 @@ internal fun LocationStep(
                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = InkBrownSoft, modifier = Modifier.size(18.dp))
                 Text(
                     "The public map shows an approximate area. Only the volunteer who claims this report sees the exact pin.",
-                    style = MaterialTheme.typography.bodySmall, color = InkBrownSoft,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkBrownSoft,
                 )
             }
         }
@@ -256,18 +335,21 @@ internal fun LocationStep(
 
 @Composable
 private fun GpsChip(gps: GpsStatus) {
-    val c = MaterialTheme.colorScheme
     val (container, content, text) = when (gps) {
-        GpsStatus.Searching -> Triple(c.tertiaryContainer, c.onTertiaryContainer, "Finding your location…")
-        is GpsStatus.Locked -> Triple(GreenTint, GreenText, "Exact spot found · within ${gps.meters} m")
+        GpsStatus.Searching -> Triple(BrandTealTint, BrandTealDeep, "Finding your location…")
+        is GpsStatus.Locked -> Triple(SuccessContainer, Success, "Exact spot found · within ${gps.meters} m")
         is GpsStatus.Approx -> Triple(
-            c.tertiaryContainer, c.onTertiaryContainer,
+            BrandTealTint,
+            BrandTealDeep,
             if (gps.meters != null) "Close by (within ${gps.meters} m) · drag to adjust" else "Approximate spot · drag to adjust",
         )
-        GpsStatus.Unavailable -> Triple(c.errorContainer, c.onErrorContainer, "No location yet. Drag the map to the spot")
+        GpsStatus.Unavailable -> Triple(ErrorContainer, ErrorRed, "No location yet. Drag the map to the spot")
     }
     Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(container).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(container)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -280,7 +362,7 @@ private fun GpsChip(gps: GpsStatus) {
     }
 }
 
-// ---- osmdroid setup (same as your previous screen, with its own cache folder) ----
+// ---- osmdroid setup ----
 
 private fun buildReportTileSource(): ITileSource {
     val key = BuildConfig.MAPTILER_KEY
@@ -290,7 +372,9 @@ private fun buildReportTileSource(): ITileSource {
             arrayOf("https://api.maptiler.com/maps/streets-v2/256/"),
             "© MapTiler © OpenStreetMap contributors",
         )
-    } else TileSourceFactory.MAPNIK
+    } else {
+        TileSourceFactory.MAPNIK
+    }
 }
 
 private fun configureReportMap(context: android.content.Context) {
@@ -299,5 +383,24 @@ private fun configureReportMap(context: android.content.Context) {
         userAgentValue = "AniMap/1.0 (student project; ${BuildConfig.CONTACT_EMAIL})"
         osmdroidBasePath = File(context.cacheDir, "osmdroid_v2")
         osmdroidTileCache = File(context.cacheDir, "osmdroid_v2/tiles")
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LocationStepPreview() {
+    AniMapTheme {
+        Box(Modifier.background(Cream).padding(top = 12.dp)) {
+            LocationStep(
+                state = ReportFlowState(
+                    gps = GpsStatus.Locked(12),
+                    addressNote = "Rizal Ave, near the bakery",
+                ),
+                onCenterChanged = {},
+                onLocateMe = {},
+                onAddressChange = {},
+                onPermissionResult = {},
+            )
+        }
     }
 }

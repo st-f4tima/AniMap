@@ -11,6 +11,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,34 +59,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-
-// ---------- Shared palette (also used by ReadyScreen) ----------
-internal object OnbColors {
-    val Cream = Color(0xFFFCF5EE)
-    val Sand = Color(0xFFE9CCAE)          // brand sand
-    val SandEdge = Color(0xFFBBA88F)
-    val SandBorder = Color(0xFFE3D2BB)
-    val Teal = Color(0xFF66BBB6)          // brand teal
-    val TealDark = Color(0xFF4A9993)
-    val TealTint = Color(0xFFCFEEEB)
-    val Orange = Color(0xFFEE7F2D)        // brand orange
-    val Amber = Color(0xFFEEC45E)         // brand amber
-    val Ink = Color(0xFF2B1D14)
-    val Muted = Color(0xFF7A6555)
-    val Green = Color(0xFF1E6B3E)
-    val GreenTint = Color(0xFFD9F0DF)
-    val Link = Color(0xFFB4501A)
-}
+import com.example.animap.ui.components.AniMapButton
+import com.example.animap.ui.components.OnboardingStepBar
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandAmber
+import com.example.animap.ui.theme.BrandLink
+import com.example.animap.ui.theme.BrandOrange
+import com.example.animap.ui.theme.BrandSand
+import com.example.animap.ui.theme.BrandTeal
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkMuted
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SuccessGreen
+import com.example.animap.ui.theme.SuccessGreenTint
+import com.example.animap.ui.theme.SurfaceWhite
 
 // ---------- Permission helpers ----------
 private val LOCATION_PERMISSIONS = arrayOf(
@@ -132,7 +127,6 @@ fun PermissionsScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
 
-    // Re-check on resume, e.g. after the user flips a switch in system Settings.
     var refresh by remember { mutableIntStateOf(0) }
     DisposableEffect(activity) {
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
@@ -186,7 +180,10 @@ fun PermissionsScreen(
     PermissionsContent(
         location = PermissionUi(locationGranted, locationBlocked),
         camera = PermissionUi(cameraGranted, cameraBlocked),
-        notifications = PermissionUi(notificationsGranted, notificationsBlocked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU),
+        notifications = PermissionUi(
+            notificationsGranted,
+            notificationsBlocked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+        ),
         onAllowLocation = {
             if (locationBlocked) {
                 context.openAppSettings()
@@ -227,31 +224,34 @@ internal fun PermissionsContent(
     onMaybeLater: () -> Unit,
 ) {
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(OnbColors.Cream)
+            .background(Cream)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 16.dp),
     ) {
-        StepBar(activeStep = 1)
+        OnboardingStepBar(activeStep = 1)
         Spacer(Modifier.height(24.dp))
 
         Text(
-            "Three quick permissions",
+            text = "Three quick permissions",
             modifier = Modifier.semantics { heading() },
-            color = OnbColors.Ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.headlineMedium,
+            color = InkBrown,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Each one helps animals get help faster. Nothing is shared without a reason.",
-            color = OnbColors.Muted, fontSize = 16.sp, lineHeight = 23.sp,
+            text = "Each one helps animals get help faster. Nothing is shared without a reason.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkMuted,
         )
         Spacer(Modifier.height(20.dp))
 
         PermissionCard(
-            icon = Icons.Outlined.LocationOn, tile = OnbColors.Teal,
+            icon = Icons.Outlined.LocationOn,
+            tileColor = BrandTeal,
             title = "Location",
             body = "Shows reports near you and places your sightings on the map. Only a volunteer who claims a report sees the exact spot.",
             state = location,
@@ -261,7 +261,8 @@ internal fun PermissionsContent(
         )
         Spacer(Modifier.height(16.dp))
         PermissionCard(
-            icon = Icons.Outlined.PhotoCamera, tile = OnbColors.Amber,
+            icon = Icons.Outlined.PhotoCamera,
+            tileColor = BrandAmber,
             title = "Camera",
             body = "Take a photo of the animal. Photos are shrunk on your phone first, so they send fast on weak signal.",
             state = camera,
@@ -271,7 +272,8 @@ internal fun PermissionsContent(
         )
         Spacer(Modifier.height(16.dp))
         PermissionCard(
-            icon = Icons.Outlined.Notifications, tile = OnbColors.Orange,
+            icon = Icons.Outlined.Notifications,
+            tileColor = BrandOrange,
             title = "Notifications",
             body = "Get alerts for critical reports within 1 or 2 km, and updates on reports you filed.",
             state = notifications,
@@ -281,10 +283,15 @@ internal fun PermissionsContent(
         )
 
         Spacer(Modifier.height(24.dp))
-        ChunkyButton("Continue", OnbColors.Teal, OnbColors.TealDark, onClick = onContinue)
+        AniMapButton(
+            text = "Continue",
+            containerColor = BrandTeal,
+            height = 54.dp,
+            onClick = onContinue,
+        )
 
         Text(
-            "Maybe later",
+            text = "Maybe later",
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 8.dp)
@@ -292,12 +299,18 @@ internal fun PermissionsContent(
                 .clickable(role = Role.Button, onClick = onMaybeLater)
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            color = OnbColors.Link, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = BrandLink,
         )
         Text(
-            "You can change these anytime in Profile.",
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            color = OnbColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center,
+            text = "You can change these anytime in Profile.",
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = InkMuted,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -305,7 +318,7 @@ internal fun PermissionsContent(
 @Composable
 private fun PermissionCard(
     icon: ImageVector,
-    tile: Color,
+    tileColor: Color,
     title: String,
     body: String,
     state: PermissionUi,
@@ -315,32 +328,53 @@ private fun PermissionCard(
 ) {
     val shape = RoundedCornerShape(24.dp)
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color.White)
-            .border(1.dp, OnbColors.SandBorder, shape)
+            .background(SurfaceWhite)
+            .border(BorderStroke(1.dp, OutlineSoft), shape)
             .padding(16.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(tile),
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(tileColor),
                 contentAlignment = Alignment.Center,
-            ) { Icon(icon, contentDescription = null, tint = OnbColors.Ink, modifier = Modifier.size(24.dp)) }
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = InkBrown,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
             Column(Modifier.weight(1f)) {
-                Text(title, color = OnbColors.Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = InkBrown,
+                )
                 Spacer(Modifier.height(4.dp))
-                Text(body, color = OnbColors.Muted, fontSize = 15.sp, lineHeight = 22.sp)
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkMuted,
+                )
             }
         }
         Spacer(Modifier.height(12.dp))
         if (state.granted) {
             AllowedPill(grantedLabel)
         } else {
-            ChunkyButton(
+            AniMapButton(
                 text = if (state.needsSettings) "Open settings" else actionLabel,
-                color = OnbColors.Sand, edge = OnbColors.SandEdge,
-                fullWidth = false, textSize = 16.sp, minHeight = 48.dp,
+                containerColor = BrandSand,
+                fullWidth = false,
+                height = 44.dp,
+                textStyle = MaterialTheme.typography.labelLarge,
                 onClick = onAction,
             )
         }
@@ -350,75 +384,41 @@ private fun PermissionCard(
 @Composable
 private fun AllowedPill(text: String) {
     Row(
-        Modifier
+        modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(OnbColors.GreenTint)
+            .background(SuccessGreenTint)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = OnbColors.Green, modifier = Modifier.size(20.dp))
-        Text(text, color = OnbColors.Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-// ---------- Shared building blocks (internal: reused by ReadyScreen) ----------
-@Composable
-internal fun StepBar(activeStep: Int, totalSteps: Int = 3) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        repeat(totalSteps) { i ->
-            Box(
-                Modifier.weight(1f).height(6.dp).clip(CircleShape)
-                    .background(if (i <= activeStep) OnbColors.Teal else OnbColors.SandBorder)
-            )
-        }
-    }
-}
-
-/** Pill button with a darker "ledge" underneath, matching the auth screens. */
-@Composable
-internal fun ChunkyButton(
-    text: String,
-    color: Color,
-    edge: Color,
-    modifier: Modifier = Modifier,
-    fullWidth: Boolean = true,
-    textSize: TextUnit = 19.sp,
-    minHeight: Dp = 54.dp,
-    onClick: () -> Unit,
-) {
-    val pill = RoundedCornerShape(50)
-    val width = if (fullWidth) Modifier.fillMaxWidth() else Modifier
-    Box(
-        modifier
-            .then(width)
-            .clip(pill)
-            .background(edge)
-            .clickable(role = Role.Button, onClick = onClick),
-    ) {
-        Box(
-            Modifier
-                .then(width)
-                .padding(bottom = 4.dp)
-                .clip(pill)
-                .background(color)
-                .heightIn(min = minHeight)
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text, color = OnbColors.Ink, fontSize = textSize, fontWeight = FontWeight.Bold)
-        }
+        Icon(
+            imageVector = Icons.Outlined.CheckCircle,
+            contentDescription = null,
+            tint = SuccessGreen,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = SuccessGreen,
+        )
     }
 }
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 880)
 @Composable
 private fun PermissionsPreview() {
-    PermissionsContent(
-        location = PermissionUi(granted = true),
-        camera = PermissionUi(granted = false),
-        notifications = PermissionUi(granted = false),
-        onAllowLocation = {}, onAllowCamera = {}, onAllowNotifications = {},
-        onContinue = {}, onMaybeLater = {},
-    )
+    AniMapTheme {
+        PermissionsContent(
+            location = PermissionUi(granted = true),
+            camera = PermissionUi(granted = false),
+            notifications = PermissionUi(granted = false),
+            onAllowLocation = {},
+            onAllowCamera = {},
+            onAllowNotifications = {},
+            onContinue = {},
+            onMaybeLater = {},
+        )
+    }
 }
