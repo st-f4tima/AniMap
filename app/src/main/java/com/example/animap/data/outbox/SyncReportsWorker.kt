@@ -44,13 +44,20 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
                     it.copy(state = SyncState.SYNCED, syncedAt = System.currentTimeMillis(), lastError = null)
                 }
             } catch (e: TimeoutCancellationException) {
-                retryLater = true
-                outbox.update(report.id) { it.copy(state = SyncState.PENDING, lastError = "Slow connection. Will retry.") }
+                Log.w("SyncReportsWorker", "Upload timed out on attempt $attempts for ${report.id}")
+                val retry = attempts < MAX_ATTEMPTS
+                if (retry) retryLater = true
+                outbox.update(report.id) {
+                    it.copy(
+                        state = if (retry) SyncState.PENDING else SyncState.FAILED,
+                        lastError = "Photo upload timed out. Check connection and tap Retry."
+                    )
+                }
             } catch (e: CancellationException) {
                 outbox.update(report.id) { it.copy(state = SyncState.PENDING) }
                 throw e
             } catch (e: Exception) {
-                Log.e("SyncReportsWorker", "Upload failed: ${e.message}", e)
+                Log.e("SyncReportsWorker", "Upload failed (${e::class.simpleName}): ${e.message}", e)
                 val retry = isRetryable(e) && attempts < MAX_ATTEMPTS
                 if (retry) retryLater = true
                 outbox.update(report.id) {
@@ -65,9 +72,8 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
         val uid = r.reporterUid ?: FirebaseAuth.getInstance().currentUser?.uid
         ?: throw IllegalStateException(NOT_SIGNED_IN)
 
-        // 1) Photo -> Supabase Storage (skipped if a previous attempt already uploaded it)
         var photoUrl = r.photoUrl
-        val photo = outbox.photoFile(r)
+        val photo = outbox.photoFile(r)?.takeIf { it.exists() && it.length() > 0L }
         if (photoUrl == null && photo != null) {
             val storagePath = "$uid/${r.id}.jpg"
             val bucket = SupabaseProvider.client.storage.from("report-photos")
@@ -79,7 +85,6 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
             outbox.update(r.id) { it.copy(photoUrl = photoUrl) }
         }
 
-        // 2) Report -> Cloud Firestore (public doc has approximate spot, exact pin lives in private subdoc)
         val (approxLat, approxLng) = approximate(r.lat, r.lng)
         val db = FirebaseFirestore.getInstance()
         val reportRef = db.collection("reports").document(r.id)
@@ -126,7 +131,6 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
             .commit()
             .await()
 
-        // 3) Fan out CRITICAL_NEARBY notifications + FCM push entries to nearby users
         if (r.severity.name.equals("CRITICAL", ignoreCase = true)) {
             val condLabel = r.condition.name.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
             val animalLabel = r.animal.name.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
@@ -153,15 +157,16 @@ class SyncReportsWorker(context: Context, params: WorkerParameters) : CoroutineW
     private fun friendly(e: Exception): String = when {
         e is IllegalStateException && e.message == NOT_SIGNED_IN -> "Sign in again to send this report."
         e is FirebaseFirestoreException && e.code == Code.PERMISSION_DENIED -> "This report isn't allowed to be sent."
-        e is RestException && (e.statusCode == 401 || e.statusCode == 403) -> "Photo upload denied. Sign in again."
+        e is RestException && (e.statusCode == 401 || e.statusCode == 403) -> "Photo upload denied (${e.statusCode}). Check storage policy."
+        e is RestException -> "Photo upload failed (HTTP ${e.statusCode})."
         isRetryable(e) -> "No connection. Will retry."
         else -> e.localizedMessage ?: "Couldn't send the report."
     }
 
     private companion object {
         const val NOT_SIGNED_IN = "NOT_SIGNED_IN"
-        const val UPLOAD_TIMEOUT_MS = 90_000L
-        const val MAX_ATTEMPTS = 8
+        const val UPLOAD_TIMEOUT_MS = 45_000L
+        const val MAX_ATTEMPTS = 4
         val RETRYABLE_FIRESTORE = setOf(
             Code.UNAVAILABLE, Code.DEADLINE_EXCEEDED, Code.ABORTED,
             Code.RESOURCE_EXHAUSTED, Code.INTERNAL, Code.UNKNOWN,

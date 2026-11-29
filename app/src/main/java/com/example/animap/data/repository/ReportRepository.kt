@@ -63,10 +63,6 @@ class ReportRepository(
     private val usersCollection = firestore.collection("users")
     private val outbox = ReportOutbox.get(context)
 
-    /**
-     * Bounded real-time feed of recent reports merged with local pending outbox items.
-     * Increase [limit] to paginate additional pages without a full collection scan.
-     */
     fun observeReports(limit: Long = DEFAULT_PAGE_SIZE): Flow<List<Report>> = combine(
         observeRemoteReports(limit),
         outbox.items
@@ -123,7 +119,6 @@ class ReportRepository(
         awaitClose { registration.remove() }
     }
 
-    /** Dedicated query for tasks claimed by [uid] (`claimedBy == uid`). */
     fun observeMyTasks(uid: String, limit: Long = DEFAULT_PAGE_SIZE): Flow<List<Report>> = callbackFlow {
         if (uid.isBlank() || uid == "demo_user") {
             trySend(emptyList())
@@ -147,8 +142,6 @@ class ReportRepository(
             }
         awaitClose { reg.remove() }
     }
-
-    /** Dedicated query for reports submitted by [uid] (`reporterUid == uid`), merged with local pending writes. */
     fun observeMyReports(uid: String, limit: Long = DEFAULT_PAGE_SIZE): Flow<List<Report>> {
         if (uid.isBlank() || uid == "demo_user") {
             return kotlinx.coroutines.flow.flowOf(emptyList())
@@ -199,7 +192,6 @@ class ReportRepository(
         }
     }
 
-    /** Cursor-based pagination helper for loading older reports beyond the initial page. */
     suspend fun fetchReportsPage(
         lastCreatedAt: Timestamp?,
         pageSize: Long = DEFAULT_PAGE_SIZE,
@@ -242,7 +234,6 @@ class ReportRepository(
         awaitClose { reg.remove() }
     }
 
-    /** Persists notification & privacy settings to `users/{uid}/preferences/settings` (radius fixed at 2 km). */
     suspend fun saveUserPreferences(uid: String, prefs: UserPreferences): Result<Unit> = runCatching {
         require(uid.isNotBlank() && uid != "demo_user") { "Sign in to save preferences." }
         usersCollection.document(uid)
@@ -291,7 +282,6 @@ class ReportRepository(
         )
     }
 
-    /** Real-time timeline events from `reports/{reportId}/history`. */
     fun observeReportHistory(reportId: String): Flow<List<ReportHistoryEntry>> = callbackFlow {
         if (reportId.isBlank()) {
             trySend(emptyList())
@@ -321,7 +311,6 @@ class ReportRepository(
         awaitClose { reg.remove() }
     }
 
-    /** Resolves a user's display name from `users/{uid}` for volunteer badges & timeline labels. */
     suspend fun getUserDisplayName(uid: String?): String? {
         if (uid.isNullOrBlank()) return null
         return runCatching {
@@ -331,7 +320,6 @@ class ReportRepository(
         }.getOrNull()
     }
 
-    /** Fetches a single report by ID. */
     suspend fun getReportById(reportId: String): Report? {
         if (reportId.isBlank()) return null
         return runCatching {
@@ -341,7 +329,6 @@ class ReportRepository(
         }.getOrNull()
     }
 
-    /** Reads `reports/{reportId}/private/exact` only when the current user is the reporter or assigned volunteer. */
     suspend fun getExactLocationIfAuthorized(
         reportId: String,
         reporterUid: String,
@@ -368,7 +355,6 @@ class ReportRepository(
         }.getOrNull()
     }
 
-    /** Atomic claim via Firestore transaction so two volunteers cannot claim the same report. */
     suspend fun claimReport(
         reportId: String,
         volunteerUid: String,
@@ -430,7 +416,6 @@ class ReportRepository(
         }
     }
 
-    /** Atomic release: only the currently assigned volunteer can release the task back to REPORTED. */
     suspend fun releaseReport(
         reportId: String,
         volunteerUid: String,
@@ -488,7 +473,6 @@ class ReportRepository(
         }
     }
 
-    /** Atomic status update (Fed / Treated / Rescued) + history log + reporter notification + FCM push. */
     suspend fun updateReportStatus(
         reportId: String,
         actorUid: String,
@@ -553,7 +537,6 @@ class ReportRepository(
         }
     }
 
-    /** Real-time notifications from `notifications/{uid}/items`. */
     fun observeNotifications(uid: String, limit: Long = 50L): Flow<List<AppNotification>> = callbackFlow {
         if (uid.isBlank() || uid == "demo_user") {
             trySend(emptyList())
@@ -593,7 +576,6 @@ class ReportRepository(
         awaitClose { reg.remove() }
     }
 
-    /** Persists read receipt on a single notification document. */
     suspend fun markNotificationRead(uid: String, notificationId: String) {
         if (uid.isBlank() || notificationId.isBlank()) return
         runCatching {
@@ -611,7 +593,6 @@ class ReportRepository(
         }
     }
 
-    /** Persists read receipts on all unread notifications for the user. */
     suspend fun markAllNotificationsRead(uid: String, unreadIds: List<String>) {
         if (uid.isBlank() || unreadIds.isEmpty()) return
         runCatching {
@@ -633,7 +614,6 @@ class ReportRepository(
         }
     }
 
-    /** Stores user's latest coordinates so nearby critical reports can notify users within 2 km. */
     suspend fun updateUserLastLocation(uid: String, lat: Double, lng: Double) {
         if (uid.isBlank() || uid == "demo_user") return
         runCatching {
@@ -649,8 +629,6 @@ class ReportRepository(
                 .await()
         }
     }
-
-    /** Creates in-app notification + FCM push outbox entry when the target user has that alert type enabled. */
     suspend fun dispatchUserNotification(
         targetUid: String,
         title: String,
@@ -709,8 +687,6 @@ class ReportRepository(
             }
         }
     }
-
-    /** Fans out CRITICAL_NEARBY notifications to opted-in users within the fixed 2 km radius. */
     suspend fun notifyNearbyUsersOfCriticalReport(
         reportId: String,
         reporterUid: String,
@@ -840,7 +816,7 @@ class ReportRepository(
                         severity = p.severity.name,
                         description = p.description,
                         reporterFirstName = p.reporterFirstName,
-                        photoUrl = p.photoUrl,
+                        photoUrl = p.photoUrl ?: outbox.photoFile(p)?.let { android.net.Uri.fromFile(it).toString() },
                         isPendingSync = p.state != SyncState.SYNCED
                     )
                 }
