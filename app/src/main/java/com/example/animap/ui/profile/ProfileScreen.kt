@@ -28,7 +28,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -348,7 +348,7 @@ fun ProfileScreen(
                 // Evenly spaced AniMapButton Action Row: Edit · Settings · Exit
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AniMapButton(
@@ -357,17 +357,17 @@ fun ProfileScreen(
                         containerColor = BrandTealTint,
                         contentColor = InkBrown,
                         leadingIcon = Icons.Rounded.Edit,
-                        height = 42.dp,
+                        height = 40.dp,
                         lipDepth = 3.dp,
                         modifier = Modifier.weight(1f)
                     )
                     AniMapButton(
-                        text = "Settings",
+                        text = "Alerts",
                         onClick = onOpenAlertsPrivacy,
                         containerColor = SurfaceMid,
                         contentColor = InkBrown,
-                        leadingIcon = Icons.Rounded.Settings,
-                        height = 42.dp,
+                        leadingIcon = Icons.Rounded.Notifications,
+                        height = 40.dp,
                         lipDepth = 3.dp,
                         modifier = Modifier.weight(1f)
                     )
@@ -377,7 +377,7 @@ fun ProfileScreen(
                         containerColor = exitButtonFill,
                         contentColor = ErrorRed,
                         leadingIcon = Icons.AutoMirrored.Rounded.Logout,
-                        height = 42.dp,
+                        height = 40.dp,
                         lipDepth = 3.dp,
                         modifier = Modifier.weight(1f)
                     )
