@@ -10,6 +10,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.animap.data.model.Report
 import com.example.animap.data.model.ReportFilter
+import com.example.animap.data.outbox.PendingReport
+import com.example.animap.data.outbox.ReportOutbox
+import com.example.animap.data.outbox.SyncState
 import com.example.animap.data.repository.ReportRepository
 import com.example.animap.notifications.AniMapMessagingService
 import com.google.firebase.auth.FirebaseAuth
@@ -22,10 +25,12 @@ import java.util.Locale
 data class HomeUiState(
     val allReports: List<Report> = emptyList(),
     val filteredReports: List<Report> = emptyList(),
-    val activeFilters: Set<ReportFilter> = emptySet(), // empty = ALL
+    val activeFilters: Set<ReportFilter> = emptySet(),
     val isOffline: Boolean = false,
     val isRefreshing: Boolean = false,
     val pendingSyncCount: Int = 0,
+    val failedSyncCount: Int = 0,
+    val failedSyncMessage: String? = null,
     val currentUserId: String = "demo_user",
     val notifications: List<AppNotification> = emptyList(),
     val unreadNotifications: Int = 0,
@@ -42,7 +47,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val repository = ReportRepository(application)
+    private val outbox = ReportOutbox.get(application)
     private val firebaseAuth = FirebaseAuth.getInstance()
+    private val notifPrefs = application.getSharedPreferences("animap_notif_seen", Context.MODE_PRIVATE)
 
     private val _activeFilters = MutableStateFlow<Set<ReportFilter>>(emptySet())
     private val _isOffline = MutableStateFlow(!checkIsOnline(application))
@@ -53,34 +60,52 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         firebaseAuth.currentUser?.uid ?: "demo_user"
     )
 
-    private var seenNotificationIds: Set<String>? = null
+    private fun getSeenIds(uid: String): Set<String>? {
+        if (!notifPrefs.contains("init_$uid")) return null
+        return notifPrefs.getStringSet("seen_$uid", emptySet()) ?: emptySet()
+    }
+
+    private fun saveSeenIds(uid: String, ids: Set<String>) {
+        notifPrefs.edit()
+            .putBoolean("init_$uid", true)
+            .putStringSet("seen_$uid", ids)
+            .apply()
+    }
 
     private val authListener = FirebaseAuth.AuthStateListener { auth ->
         val newUid = auth.currentUser?.uid ?: "demo_user"
         if (_currentUid.value != newUid) {
-            seenNotificationIds = null
             _currentUid.value = newUid
+            if (newUid != "demo_user") {
+                viewModelScope.launch {
+                    AniMapMessagingService.registerCurrentFcmToken(newUid)
+                }
+            }
         }
     }
 
     private val remoteNotificationsFlow: Flow<List<AppNotification>> =
         _currentUid.flatMapLatest { uid ->
-            repository.observeNotifications(uid)
-        }.onEach { list ->
-            val previousIds = seenNotificationIds
-            val currentIds = list.map { it.id }.toSet()
-            if (previousIds != null) {
-                list.filter { it.isUnread && it.id !in previousIds }.forEach { fresh ->
-                    AniMapMessagingService.showSystemNotification(
-                        context = getApplication(),
-                        notificationKey = fresh.id,
-                        title = fresh.title,
-                        body = fresh.body,
-                        reportId = fresh.reportId,
-                    )
+            if (uid.isBlank() || uid == "demo_user") {
+                flowOf(emptyList())
+            } else {
+                repository.observeNotifications(uid).onEach { list ->
+                    val previousIds = getSeenIds(uid)
+                    val currentIds = list.map { it.id }.toSet()
+                    if (previousIds != null) {
+                        list.filter { it.isUnread && it.id !in previousIds }.forEach { fresh ->
+                            AniMapMessagingService.showSystemNotification(
+                                context = getApplication(),
+                                notificationKey = fresh.id,
+                                title = fresh.title,
+                                body = fresh.body,
+                                reportId = fresh.reportId,
+                            )
+                        }
+                    }
+                    saveSeenIds(uid, currentIds)
                 }
             }
-            seenNotificationIds = currentIds
         }
 
     val uiState: StateFlow<HomeUiState> = combine(
@@ -90,7 +115,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _isRefreshing,
         _userCoords,
         _currentUid,
-        remoteNotificationsFlow
+        remoteNotificationsFlow,
+        outbox.items
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val rawReports = values[0] as List<Report>
@@ -103,6 +129,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val uid = values[5] as String
         @Suppress("UNCHECKED_CAST")
         val remoteNotifications = values[6] as List<AppNotification>
+        @Suppress("UNCHECKED_CAST")
+        val outboxItems = values[7] as List<PendingReport>
 
         val (uLat, uLng) = coords ?: (13.9498 to 121.6290)
 
@@ -147,18 +175,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val pendingCount = withinRadius.count { it.isPendingSync }
+        val activePending = outboxItems.count {
+            it.state == SyncState.PENDING || it.state == SyncState.SYNCING
+        }
+        val failedItems = outboxItems.filter { it.state == SyncState.FAILED }
+        val failedCount = failedItems.size
+        val failedMsg = failedItems.firstOrNull()?.lastError
+        val totalUnsynced = activePending + failedCount
+
         val allNotifications = buildList {
-            if (pendingCount > 0) {
+            if (totalUnsynced > 0) {
                 add(
                     AppNotification(
                         id = "sync_pending",
-                        title = if (pendingCount == 1) {
+                        title = if (failedCount > 0) {
+                            "$failedCount report(s) failed to sync"
+                        } else if (activePending == 1) {
                             "1 report waiting to sync"
                         } else {
-                            "$pendingCount reports waiting to sync"
+                            "$activePending reports waiting to sync"
                         },
-                        body = "Saved on your phone. It will upload automatically once your connection stabilizes.",
+                        body = failedMsg
+                            ?: "Saved on your phone. It will upload automatically once your connection stabilizes.",
                         timeLabel = "Just now",
                         category = NotificationCategory.SYNC_REMINDER,
                         isUnread = true,
@@ -179,7 +217,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             activeFilters = filters,
             isOffline = offline,
             isRefreshing = refreshing,
-            pendingSyncCount = pendingCount,
+            pendingSyncCount = activePending,
+            failedSyncCount = failedCount,
+            failedSyncMessage = failedMsg,
             currentUserId = uid,
             notifications = allNotifications,
             unreadNotifications = allNotifications.count { it.isUnread },
@@ -188,12 +228,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        started = SharingStarted.Eagerly,
         initialValue = HomeUiState()
     )
 
     init {
         firebaseAuth.addAuthStateListener(authListener)
+        val initialUid = firebaseAuth.currentUser?.uid
+        if (!initialUid.isNullOrBlank()) {
+            viewModelScope.launch {
+                AniMapMessagingService.registerCurrentFcmToken(initialUid)
+            }
+        }
         observeNetworkConnectivity(application)
         refreshLocation()
     }

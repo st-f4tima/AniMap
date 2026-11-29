@@ -9,7 +9,7 @@ enum class AnimalKind(val label: String) { DOG("Dog"), CAT("Cat"), BIRD("Bird"),
 enum class Condition(val label: String) { INJURED("Injured"), HEALTHY("Healthy"), MISSING("Missing") }
 
 enum class Severity(val label: String, val rank: Int) {
-    LOW("Low", 0), MEDIUM("Medium", 1), HIGH("High", 2), CRITICAL("Critical", 3);
+    LOW("LOW", 0), MEDIUM("MEDIUM", 1), HIGH("HIGH", 2), CRITICAL("CRITICAL", 3);
 
     fun atLeast(other: Severity): Severity = if (rank >= other.rank) this else other
     fun raised(): Severity = entries.firstOrNull { it.rank == rank + 1 } ?: this
@@ -17,11 +17,11 @@ enum class Severity(val label: String, val rank: Int) {
 
 enum class Factor(val label: String, val phrase: String) {
     BLEEDING("Bleeding", "bleeding"),
-    CANT_MOVE("Can't move", "unable to move"),
+    CANT_MOVE("Can't Move", "unable to move"),
     AGGRESSIVE("Aggressive", "aggressive"),
-    YOUNG("Young or baby", "very young"),
-    HAS_COLLAR("Has a collar", "wearing a collar"),
-    TRAFFIC("In traffic danger", "in traffic danger"),
+    YOUNG("Young/Baby", "very young"),
+    HAS_COLLAR("Has Collar", "wearing a collar"),
+    TRAFFIC("Near Traffic", "in traffic danger"),
 }
 
 enum class SyncState { PENDING, SYNCING, SYNCED, FAILED }

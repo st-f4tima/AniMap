@@ -1,28 +1,54 @@
 package com.example.animap.ui.profile
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.animap.ui.components.AniMapButton
-import com.example.animap.ui.theme.*
+import com.example.animap.ui.components.AniMapIconCircle
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandTeal
+import com.example.animap.ui.theme.BrandTealDeep
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkBrownSoft
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SurfaceWhite
 
 @Composable
 fun EditProfileScreen(
@@ -45,45 +71,11 @@ fun EditProfileScreen(
     Scaffold(
         containerColor = Cream,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    onClick = onBack,
-                    shape = CircleShape,
-                    color = Color(0xFFFFFDF9),
-                    border = BorderStroke(1.dp, OutlineSoft),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = InkBrown,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-
-                Column {
-                    Text(
-                        text = "Edit profile",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = InkBrown
-                    )
-                    Text(
-                        text = "Your public name & account info",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = InkBrownSoft
-                    )
-                }
-            }
+            ProfileTopBar(
+                title = "Edit profile",
+                subtitle = "Your public name & account info",
+                onBack = onBack,
+            )
         },
         bottomBar = {
             Surface(
@@ -104,7 +96,7 @@ fun EditProfileScreen(
                                 onSave(state.copy(fullName = trimmed))
                             }
                         },
-                        containerColor = BrandOrange,
+                        containerColor = BrandTeal,
                         leadingIcon = Icons.Rounded.Check,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -120,16 +112,11 @@ fun EditProfileScreen(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Surface(
-                color = Color(0xFFFFFDF9),
-                shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(1.dp, OutlineSoft),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            ProfileSectionCard(title = "Badge Preview") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 22.dp, horizontal = 16.dp),
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -155,86 +142,78 @@ fun EditProfileScreen(
                 }
             }
 
-            Surface(
-                color = Color(0xFFFFFDF9),
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, OutlineSoft),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+            ProfileSectionCard(title = "Personal Details") {
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    singleLine = true,
+                    label = { Text("Display name") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = null,
+                            tint = InkBrownSoft
+                        )
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = BrandTealDeep,
+                        focusedLabelColor = BrandTealDeep,
+                        cursorColor = BrandTealDeep,
+                        unfocusedBorderColor = OutlineSoft,
+                        focusedContainerColor = SurfaceWhite,
+                        unfocusedContainerColor = SurfaceWhite
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "Shown to volunteers and reporters when you submit or claim a report.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkBrownSoft
+                )
+
+                HorizontalDivider(color = OutlineSoft)
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Personal details",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = InkBrown
+                    AniMapIconCircle(
+                        icon = Icons.Rounded.Email,
+                        containerColor = BrandTealTint,
+                        contentColor = BrandTealDeep,
+                        size = 38.dp,
+                        iconSize = 18.dp,
                     )
-
-                    OutlinedTextField(
-                        value = fullName,
-                        onValueChange = { fullName = it },
-                        singleLine = true,
-                        label = { Text("Display name") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = InkBrownSoft
-                            )
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = BrandOrange,
-                            unfocusedBorderColor = OutlineSoft,
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Text(
-                        text = "Shown to volunteers and reporters when you submit or claim a report.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkBrownSoft
-                    )
-
-                    HorizontalDivider(color = OutlineSoft)
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(SurfaceMid),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Email,
-                                contentDescription = null,
-                                tint = InkBrownSoft,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "Account email",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = InkBrownSoft
-                            )
-                            Text(
-                                text = state.email.ifBlank { "Guest account" },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = InkBrown
-                            )
-                        }
+                    Column {
+                        Text(
+                            text = "Email",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkBrownSoft
+                        )
+                        Text(
+                            text = state.email.ifBlank { "Guest account" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = InkBrown
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun EditProfileScreenPreview() {
+    AniMapTheme {
+        EditProfileScreen(
+            state = ProfileUiState(
+                fullName = "Maya Santos",
+                email = "maya.santos@example.com",
+            )
+        )
     }
 }

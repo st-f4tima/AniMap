@@ -13,12 +13,21 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Pets
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,131 +51,47 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.animap.data.outbox.AnimalKind
 import com.example.animap.data.outbox.Severity
+import com.example.animap.ui.theme.BrandAmber
 import com.example.animap.ui.theme.BrandOrange
-import com.example.animap.ui.theme.BrandSand
-import com.example.animap.ui.theme.BrandTeal
-import com.example.animap.ui.theme.BrandYellow
+import com.example.animap.ui.theme.BrandTealDeep
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.ErrorContainer
+import com.example.animap.ui.theme.ErrorRed
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SurfaceHigh
+import com.example.animap.ui.theme.SurfaceWhite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-internal val OrangeEdge = Color(0xFFC06F22)
-internal val SandEdge = Color(0xFFBBA88F)
-internal val LinkOrange = Color(0xFFB4501A)
-internal val GreenText = Color(0xFF1E6B3E)
-internal val GreenTint = Color(0xFFD9F0DF)
-internal val SegmentTrack = Color(0xFFF1E4D4)
-private val DisabledFill = Color(0xFFE8DCC8)
-private val DisabledEdge = Color(0xFFD5C7B0)
-
 // ---------------------------------------------------------------- buttons
-
-@Composable
-internal fun ChunkyButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    color: Color = BrandOrange,
-    edge: Color = OrangeEdge,
-    enabled: Boolean = true,
-    loading: Boolean = false,
-    icon: ImageVector? = null,
-) {
-    val pill = RoundedCornerShape(50)
-    val fill = if (enabled) color else DisabledFill
-    val ledge = if (enabled) edge else DisabledEdge
-    val content = if (enabled) InkBrown else InkBrownSoft.copy(alpha = 0.7f)
-    Box(
-        modifier
-            .clip(pill)
-            .background(ledge)
-            .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(bottom = 4.dp)
-                .clip(pill)
-                .background(fill)
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (loading) {
-                    CircularProgressIndicator(color = InkBrown, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
-                } else if (icon != null) {
-                    Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-                }
-                Text(
-                    text, maxLines = 1,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold, color = content,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun OutlinedPillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val pill = RoundedCornerShape(50)
-    Box(
-        modifier
-            .heightIn(min = 56.dp)
-            .clip(pill)
-            .border(2.dp, InkBrown, pill)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = InkBrown)
-    }
-}
 
 @Composable
 internal fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = LinkOrange)
-    }
-}
-
-@Composable
-internal fun RoundIconButton(
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = 48.dp,
-) {
-    Box(
-        modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color.White)
-            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = description, tint = InkBrown, modifier = Modifier.size(24.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = BrandTealDeep,
+        )
     }
 }
 
@@ -179,8 +104,8 @@ internal fun FlowCard(modifier: Modifier = Modifier, content: @Composable Column
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color.White)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .background(SurfaceWhite)
+            .border(1.dp, OutlineSoft, shape)
             .padding(16.dp),
         content = content,
     )
@@ -189,11 +114,13 @@ internal fun FlowCard(modifier: Modifier = Modifier, content: @Composable Column
 @Composable
 internal fun FieldLabel(text: String) {
     Text(
-        text,
+        text = text,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
         color = InkBrownSoft,
-        modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
+        modifier = Modifier
+            .padding(bottom = 8.dp)
+            .semantics { heading() },
     )
 }
 
@@ -202,8 +129,11 @@ internal fun StepProgress(step: Int, modifier: Modifier = Modifier, total: Int =
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         repeat(total) { i ->
             Box(
-                Modifier.weight(1f).height(6.dp).clip(CircleShape)
-                    .background(if (i <= step) BrandOrange else BrandSand)
+                Modifier
+                    .weight(1f)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(if (i <= step) BrandTealDeep else SurfaceHigh)
             )
         }
     }
@@ -211,24 +141,58 @@ internal fun StepProgress(step: Int, modifier: Modifier = Modifier, total: Int =
 
 // ---------------------------------------------------------------- severity
 
-internal data class SeverityPalette(val container: Color, val fill: Color, val onFill: Color, val headline: Color)
+internal data class SeverityPalette(
+    val container: Color,
+    val fill: Color,
+    val onFill: Color,
+    val headline: Color,
+)
 
 @Composable
 internal fun severityPalette(s: Severity): SeverityPalette {
-    val c = MaterialTheme.colorScheme
     return when (s) {
-        Severity.CRITICAL -> SeverityPalette(c.errorContainer, c.error, Color.White, c.error)
-        Severity.HIGH -> SeverityPalette(c.primaryContainer, BrandOrange, InkBrown, LinkOrange)
-        Severity.MEDIUM -> SeverityPalette(c.tertiaryContainer, BrandYellow, InkBrown, Color(0xFF7A5B00))
-        Severity.LOW -> SeverityPalette(c.secondaryContainer, BrandTeal, InkBrown, Color(0xFF1F6A66))
+        Severity.CRITICAL -> SeverityPalette(
+            container = ErrorContainer,
+            fill = ErrorRed,
+            onFill = SurfaceWhite,
+            headline = ErrorRed,
+        )
+        Severity.HIGH -> SeverityPalette(
+            container = BrandOrange.copy(alpha = 0.16f),
+            fill = BrandOrange,
+            onFill = SurfaceWhite,
+            headline = BrandOrange,
+        )
+        Severity.MEDIUM -> SeverityPalette(
+            container = BrandAmber.copy(alpha = 0.22f),
+            fill = BrandAmber,
+            onFill = InkBrown,
+            headline = InkBrown,
+        )
+        Severity.LOW -> SeverityPalette(
+            container = BrandTealTint,
+            fill = BrandTealDeep,
+            onFill = SurfaceWhite,
+            headline = BrandTealDeep,
+        )
     }
 }
 
 @Composable
 internal fun SeverityPill(severity: Severity, modifier: Modifier = Modifier) {
     val p = severityPalette(severity)
-    Box(modifier.clip(RoundedCornerShape(8.dp)).background(p.fill).padding(horizontal = 14.dp, vertical = 4.dp)) {
-        Text(severity.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = p.onFill)
+    Box(
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(p.fill)
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = severity.label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = p.onFill,
+        )
     }
 }
 
@@ -247,7 +211,7 @@ internal fun ReportPin(modifier: Modifier = Modifier) {
             close()
         }
         drawPath(path, BrandOrange)
-        drawPath(path, Color.White, style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round))
+        drawPath(path, SurfaceWhite, style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round))
         drawCircle(InkBrown, radius = 6.dp.toPx(), center = Offset(w / 2f, w / 2f))
     }
 }
@@ -257,7 +221,9 @@ internal fun ReportPin(modifier: Modifier = Modifier) {
 @Composable
 internal fun rememberFileBitmap(file: File?, maxEdge: Int = 512): State<ImageBitmap?> =
     produceState<ImageBitmap?>(initialValue = null, file?.path) {
-        value = if (file == null) null else withContext(Dispatchers.IO) { decodeSampled(file, maxEdge)?.asImageBitmap() }
+        value = if (file == null) null else withContext(Dispatchers.IO) {
+            decodeSampled(file, maxEdge)?.asImageBitmap()
+        }
     }
 
 private fun decodeSampled(file: File, maxEdge: Int): Bitmap? = try {
@@ -266,7 +232,9 @@ private fun decodeSampled(file: File, maxEdge: Int): Bitmap? = try {
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxEdge * 2) sample *= 2
     BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
-} catch (_: Throwable) { null }
+} catch (_: Throwable) {
+    null
+}
 
 /** Shows the real photo if there is one, otherwise a friendly drawn face. Caller sets size and clip. */
 @Composable
@@ -275,13 +243,18 @@ internal fun PhotoThumb(
     animal: AnimalKind,
     injured: Boolean,
     modifier: Modifier = Modifier,
-    background: Color = Color(0xFFCFEEEB),
+    background: Color = BrandTealTint,
 ) {
     val bitmap by rememberFileBitmap(file)
     val b = bitmap
     Box(modifier, contentAlignment = Alignment.Center) {
         if (b != null) {
-            Image(bitmap = b, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(
+                bitmap = b,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             AnimalAvatar(animal, injured, Modifier.fillMaxSize(), background)
         }
@@ -289,19 +262,32 @@ internal fun PhotoThumb(
 }
 
 @Composable
-internal fun AnimalAvatar(animal: AnimalKind, injured: Boolean, modifier: Modifier = Modifier, background: Color = Color(0xFFCFEEEB)) {
+internal fun AnimalAvatar(
+    animal: AnimalKind,
+    injured: Boolean,
+    modifier: Modifier = Modifier,
+    background: Color = BrandTealTint,
+) {
     Box(modifier.background(background), contentAlignment = Alignment.Center) {
         when (animal) {
             AnimalKind.DOG -> Canvas(Modifier.fillMaxSize(0.9f)) { dogFace(injured) }
             AnimalKind.CAT -> Canvas(Modifier.fillMaxSize(0.9f)) { catFace(injured) }
-            else -> Icon(Icons.Outlined.Pets, contentDescription = null, tint = InkBrown, modifier = Modifier.fillMaxSize(0.5f))
+            else -> Icon(
+                Icons.Rounded.Pets,
+                contentDescription = null,
+                tint = InkBrown,
+                modifier = Modifier.fillMaxSize(0.5f),
+            )
         }
     }
 }
 
 private fun DrawScope.dogFace(injured: Boolean) {
     val u = size.minDimension / 100f
-    val ear = Color(0xFF7A4A22); val fur = Color(0xFFD69A5E); val cream = Color(0xFFFCEBD3); val ink = Color(0xFF2B1D14)
+    val ear = Color(0xFF7A4A22)
+    val fur = Color(0xFFD69A5E)
+    val cream = Color(0xFFFCEBD3)
+    val ink = Color(0xFF2B1D14)
     drawOval(ear, Offset(4 * u, 28 * u), Size(24 * u, 46 * u))
     drawOval(ear, Offset(72 * u, 28 * u), Size(24 * u, 46 * u))
     drawCircle(fur, 36 * u, Offset(50 * u, 54 * u))
@@ -310,8 +296,13 @@ private fun DrawScope.dogFace(injured: Boolean) {
     drawCircle(ink, 4.2f * u, Offset(62 * u, 48 * u))
     drawOval(ink, Offset(43 * u, 58 * u), Size(14 * u, 10 * u))
     val mouth = Path().apply {
-        if (injured) { moveTo(42 * u, 78 * u); quadraticBezierTo(50 * u, 71 * u, 58 * u, 78 * u) }
-        else { moveTo(42 * u, 72 * u); quadraticBezierTo(50 * u, 80 * u, 58 * u, 72 * u) }
+        if (injured) {
+            moveTo(42 * u, 78 * u)
+            quadraticBezierTo(50 * u, 71 * u, 58 * u, 78 * u)
+        } else {
+            moveTo(42 * u, 72 * u)
+            quadraticBezierTo(50 * u, 80 * u, 58 * u, 72 * u)
+        }
     }
     drawPath(mouth, ink, style = Stroke(width = 2.4f * u, cap = StrokeCap.Round))
     if (injured) bandage(u)
@@ -319,18 +310,26 @@ private fun DrawScope.dogFace(injured: Boolean) {
 
 private fun DrawScope.catFace(injured: Boolean) {
     val u = size.minDimension / 100f
-    val fur = Color(0xFFE9A25B); val inner = Color(0xFFF6C9A0); val ink = Color(0xFF2B1D14)
+    val fur = Color(0xFFE9A25B)
+    val inner = Color(0xFFF6C9A0)
+    val ink = Color(0xFF2B1D14)
     val earL = Path().apply { moveTo(16 * u, 48 * u); lineTo(22 * u, 12 * u); lineTo(46 * u, 30 * u); close() }
     val earR = Path().apply { moveTo(84 * u, 48 * u); lineTo(78 * u, 12 * u); lineTo(54 * u, 30 * u); close() }
-    drawPath(earL, fur); drawPath(earR, fur)
+    drawPath(earL, fur)
+    drawPath(earR, fur)
     drawCircle(fur, 36 * u, Offset(50 * u, 56 * u))
     drawOval(inner, Offset(34 * u, 62 * u), Size(32 * u, 22 * u))
     drawOval(ink, Offset(33 * u, 46 * u), Size(8 * u, 10 * u))
     drawOval(ink, Offset(59 * u, 46 * u), Size(8 * u, 10 * u))
     drawOval(Color(0xFFB4501A), Offset(45 * u, 60 * u), Size(10 * u, 7 * u))
     val mouth = Path().apply {
-        if (injured) { moveTo(42 * u, 77 * u); quadraticBezierTo(50 * u, 71 * u, 58 * u, 77 * u) }
-        else { moveTo(42 * u, 71 * u); quadraticBezierTo(50 * u, 79 * u, 58 * u, 71 * u) }
+        if (injured) {
+            moveTo(42 * u, 77 * u)
+            quadraticBezierTo(50 * u, 71 * u, 58 * u, 77 * u)
+        } else {
+            moveTo(42 * u, 71 * u)
+            quadraticBezierTo(50 * u, 79 * u, 58 * u, 71 * u)
+        }
     }
     drawPath(mouth, ink, style = Stroke(width = 2.2f * u, cap = StrokeCap.Round))
     if (injured) bandage(u)

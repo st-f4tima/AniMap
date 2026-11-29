@@ -3,22 +3,38 @@ package com.example.animap.ui.home
 import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,43 +43,44 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.animap.R
 import com.example.animap.data.model.Report
 import com.example.animap.data.model.ReportFilter
 import com.example.animap.ui.components.AniMapBottomBar
+import com.example.animap.ui.components.AniMapIconButton
 import com.example.animap.ui.onboarding.EnsureLocationReady
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandAmber
+import com.example.animap.ui.theme.BrandOrange
+import com.example.animap.ui.theme.BrandSand
+import com.example.animap.ui.theme.BrandTealDeep
+import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.ErrorRed
+import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkMuted
+import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SurfaceWhite
+import com.example.animap.ui.theme.WarningContainer
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
-import java.util.concurrent.TimeUnit
-
-// Palette matched to your design mockups
-private val CreamBg = Color(0xFFFAF4EB)
-private val CardSurface = Color(0xFFFFFDF9)
-private val CardBorder = Color(0xFFEBE0D0)
-private val PrimaryOrange = Color(0xFFE87424)
-private val PendingBannerBg = Color(0xFFFCECC9)
-private val OfflineBarBg = Color(0xFF2B180A)
-private val TextPrimary = Color(0xFF241A12)
-private val TextSecondary = Color(0xFF7A6A5C)
-private val CriticalRed = Color(0xFFA92B2B)
-private val ModerateAmber = Color(0xFFF3C86A)
-private val MissingPeach = Color(0xFFF3D5B5)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +89,7 @@ fun HomeScreen(
     onOpenNotifications: () -> Unit = {},
     onOpenReportForm: () -> Unit = {},
     onSelectReport: (Report) -> Unit = {},
-    onNavigateTab: (String) -> Unit = {}
+    onNavigateTab: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -81,22 +98,22 @@ fun HomeScreen(
     )
 
     Scaffold(
-        containerColor = CreamBg,
+        containerColor = Cream,
         topBar = {
             if (state.isOffline) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(OfflineBarBg)
+                        .background(InkBrown)
                         .statusBarsPadding()
                         .padding(vertical = 8.dp, horizontal = 16.dp),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "You're offline. Showing reports saved on this phone.",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = SurfaceWhite,
                     )
                 }
             }
@@ -106,7 +123,7 @@ fun HomeScreen(
                 selected = "Home",
                 onNavigate = onNavigateTab,
                 onReport = onOpenReportForm,
-                tasksBadge = state.myTasksCount
+                tasksBadge = state.myTasksCount,
             )
         }
     ) { innerPadding ->
@@ -116,7 +133,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .then(if (!state.isOffline) Modifier.statusBarsPadding() else Modifier)
+                .then(if (!state.isOffline) Modifier.statusBarsPadding() else Modifier),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -124,9 +141,9 @@ fun HomeScreen(
                     start = 18.dp,
                     end = 18.dp,
                     top = 12.dp,
-                    bottom = 28.dp
+                    bottom = 28.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Header
                 item {
@@ -139,16 +156,18 @@ fun HomeScreen(
                         lastUpdatedLabel = state.lastUpdatedLabel,
                         hasUnreadNotifications = state.unreadNotifications > 0,
                         onNotificationClick = onOpenNotifications,
-                        onRefreshClick = { viewModel.refresh() }
+                        onRefreshClick = { viewModel.refresh() },
                     )
                 }
 
-                // Pending Sync Banner (shown when offline reports await upload)
-                if (state.pendingSyncCount > 0) {
+                // Pending / Failed Sync Banner
+                if (state.pendingSyncCount > 0 || state.failedSyncCount > 0) {
                     item {
                         PendingSyncBanner(
-                            count = state.pendingSyncCount,
-                            onSyncNow = { viewModel.syncNow() }
+                            pendingCount = state.pendingSyncCount,
+                            failedCount = state.failedSyncCount,
+                            failedMessage = state.failedSyncMessage,
+                            onSyncNow = { viewModel.syncNow() },
                         )
                     }
                 }
@@ -157,7 +176,7 @@ fun HomeScreen(
                 item {
                     FilterChipsRow(
                         activeFilters = state.activeFilters,
-                        onToggleFilter = { viewModel.toggleFilter(it) }
+                        onToggleFilter = { viewModel.toggleFilter(it) },
                     )
                 }
 
@@ -169,7 +188,7 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .padding(vertical = 48.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
                                 text = if (state.activeFilters.isNotEmpty()) {
@@ -177,19 +196,20 @@ fun HomeScreen(
                                 } else {
                                     "No reports within 2 km of you."
                                 },
-                                color = TextSecondary,
-                                fontSize = 14.sp
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkMuted,
                             )
                             if (state.activeFilters.isNotEmpty()) {
                                 Text(
-                                    text = "Reset filters",
-                                    color = PrimaryOrange,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    text = "RESET FILTERS",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.5.sp,
+                                    color = BrandTealDeep,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(6.dp))
                                         .clickable { viewModel.toggleFilter(ReportFilter.ALL) }
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
                         }
@@ -197,12 +217,12 @@ fun HomeScreen(
                 } else {
                     items(
                         items = state.filteredReports.distinctBy { it.id },
-                        key = { it.id }
+                        key = { it.id },
                     ) { report ->
                         ReportCard(
                             report = report,
                             isOwnReport = report.reporterId == state.currentUserId,
-                            onClick = { onSelectReport(report) }
+                            onClick = { onSelectReport(report) },
                         )
                     }
                 }
@@ -218,126 +238,139 @@ private fun HomeHeader(
     lastUpdatedLabel: String,
     hasUnreadNotifications: Boolean,
     onNotificationClick: () -> Unit,
-    onRefreshClick: () -> Unit
+    onRefreshClick: () -> Unit,
 ) {
     val countLabel = if (reportCount == 1) "1 report" else "$reportCount reports"
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
+        verticalAlignment = Alignment.Top,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Within 2 km · $countLabel",
-                color = TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                text = "WITHIN 2 KM · ${countLabel.uppercase(Locale.US)}",
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily(Font(R.font.nunito_bold, FontWeight.Bold)),
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                color = InkMuted,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Nearby reports",
-                color = TextPrimary,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.5).sp
+                text = "Nearby Reports",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = InkBrown,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { onRefreshClick() }
+                modifier = Modifier.clickable(onClick = onRefreshClick),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = "Refresh",
-                    tint = TextPrimary,
-                    modifier = Modifier.size(15.dp)
+                    tint = BrandTealDeep,
+                    modifier = Modifier.size(15.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isRefreshing) "Refreshing..." else "$lastUpdatedLabel · pull down to refresh",
-                    color = TextSecondary,
-                    fontSize = 12.sp
+                    text = if (isRefreshing) "Refreshing..." else "$lastUpdatedLabel · Pull down to refresh",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkMuted,
                 )
             }
         }
 
-        // Notification Bell Button
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(CardSurface)
-                .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
-                .clickable { onNotificationClick() },
-            contentAlignment = Alignment.Center
-        ) {
-            Box {
-                Icon(
-                    imageVector = Icons.Outlined.Notifications,
-                    contentDescription = "Notifications",
-                    tint = TextPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
-                if (hasUnreadNotifications) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .align(Alignment.TopEnd)
-                            .background(CriticalRed, CircleShape)
-                    )
-                }
-            }
-        }
+        AniMapIconButton(
+            icon = Icons.Rounded.Notifications,
+            contentDescription = "Notifications",
+            shape = RoundedCornerShape(14.dp),
+            showBadgeDot = hasUnreadNotifications,
+            onClick = onNotificationClick,
+        )
     }
 }
 
 @Composable
 private fun PendingSyncBanner(
-    count: Int,
-    onSyncNow: () -> Unit
+    pendingCount: Int,
+    failedCount: Int,
+    failedMessage: String?,
+    onSyncNow: () -> Unit,
 ) {
+    val hasFailures = failedCount > 0
+    val total = pendingCount + failedCount
+
     Surface(
-        color = PendingBannerBg,
+        color = if (hasFailures) ErrorRed.copy(alpha = 0.12f) else WarningContainer,
+        border = if (hasFailures) BorderStroke(1.dp, ErrorRed.copy(alpha = 0.4f)) else null,
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = TextPrimary
-            )
+            if (hasFailures) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ErrorRed),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "!",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SurfaceWhite,
+                    )
+                }
+            } else {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = InkBrown,
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (count == 1) "1 report waiting to sync" else "$count reports waiting to sync",
-                    color = TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
+                    text = when {
+                        hasFailures && failedCount == 1 -> "1 report couldn't be sent"
+                        hasFailures -> "$failedCount reports couldn't be sent"
+                        total == 1 -> "1 report waiting to sync"
+                        else -> "$total reports waiting to sync"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasFailures) ErrorRed else InkBrown,
                 )
                 Text(
-                    text = "Saved on your phone. Sends when you're online.",
-                    color = TextSecondary,
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp
+                    text = if (hasFailures) {
+                        failedMessage ?: "Tap Retry to try uploading again."
+                    } else {
+                        "Saved on your phone. Sends when you're online."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkMuted,
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Sync now",
-                color = TextPrimary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
+                text = if (hasFailures) "RETRY" else "SYNC NOW",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.5.sp,
+                color = if (hasFailures) ErrorRed else BrandTealDeep,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSyncNow() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onSyncNow)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
             )
         }
     }
@@ -346,11 +379,13 @@ private fun PendingSyncBanner(
 @Composable
 private fun FilterChipsRow(
     activeFilters: Set<ReportFilter>,
-    onToggleFilter: (ReportFilter) -> Unit
+    onToggleFilter: (ReportFilter) -> Unit,
 ) {
+    val chipShape = RoundedCornerShape(6.dp)
+
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         items(ReportFilter.entries) { filter ->
             val isSelected = if (filter == ReportFilter.ALL) {
@@ -360,29 +395,31 @@ private fun FilterChipsRow(
             }
 
             Surface(
-                color = if (isSelected) PrimaryOrange else CardSurface,
-                shape = CircleShape,
-                border = if (isSelected) null else BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.clickable { onToggleFilter(filter) }
+                color = if (isSelected) BrandTealDeep else SurfaceWhite,
+                shape = chipShape,
+                border = if (isSelected) null else BorderStroke(1.dp, OutlineSoft),
+                modifier = Modifier
+                    .clip(chipShape)
+                    .clickable { onToggleFilter(filter) },
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
+                            tint = SurfaceWhite,
+                            modifier = Modifier.size(13.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                     }
                     Text(
                         text = filter.label,
-                        color = if (isSelected) Color.White else TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) SurfaceWhite else InkBrown,
                     )
                 }
             }
@@ -394,97 +431,125 @@ private fun FilterChipsRow(
 private fun ReportCard(
     report: Report,
     isOwnReport: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
+    ReportCardContent(
+        title = report.displayTitle,
+        animal = report.animal,
+        photoUrl = report.photoUrl,
+        severityLabel = report.severityLabel,
+        statusLabel = report.statusLabel,
+        isPendingSync = report.isPendingSync,
+        isOwnReport = isOwnReport,
+        distanceKm = report.distanceKm,
+        createdAt = report.createdAt,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun ReportCardContent(
+    title: String,
+    animal: String,
+    photoUrl: String?,
+    severityLabel: String,
+    statusLabel: String,
+    isPendingSync: Boolean,
+    isOwnReport: Boolean,
+    distanceKm: Double?,
+    createdAt: Timestamp?,
+    onClick: () -> Unit,
+) {
+    val badgeShape = RoundedCornerShape(6.dp)
+
     Surface(
-        color = CardSurface,
+        color = SurfaceWhite,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, CardBorder),
+        border = BorderStroke(1.dp, OutlineSoft),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable(onClick = onClick),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             ReportThumbnail(
-                photoUrl = report.photoUrl,
-                animal = report.animal,
-                isInjured = report.severityLabel == "Critical",
-                modifier = Modifier.size(72.dp)
+                photoUrl = photoUrl,
+                animal = animal,
+                isInjured = severityLabel == "Critical",
+                modifier = Modifier.size(72.dp),
             )
 
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = report.displayTitle,
-                    color = TextPrimary,
-                    fontSize = 14.5.sp,
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    color = InkBrown,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    lineHeight = 19.sp
                 )
 
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // Status, Severity & Ownership Badges
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val (badgeBg, badgeText) = when (report.severityLabel) {
-                        "Critical" -> CriticalRed to Color.White
-                        "High" -> PrimaryOrange to Color.White
-                        "Low" -> ModerateAmber to TextPrimary
-                        "Missing" -> MissingPeach to TextPrimary
-                        else -> CardBorder to TextPrimary
+                    val (badgeBg, badgeText) = when (severityLabel) {
+                        "Critical" -> ErrorRed to SurfaceWhite
+                        "High" -> BrandOrange to SurfaceWhite
+                        "Low" -> BrandAmber to InkBrown
+                        "Missing" -> BrandSand to InkBrown
+                        else -> OutlineSoft to InkBrown
                     }
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(badgeShape)
                             .background(badgeBg)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            text = report.severityLabel,
+                            text = severityLabel.toTitleCase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = badgeText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
                         )
                     }
 
-                    val outlineColor = if (report.isPendingSync) PrimaryOrange else CardBorder
-                    val statusTextColor = if (report.isPendingSync) PrimaryOrange else TextSecondary
+                    val outlineColor = if (isPendingSync) BrandTealDeep else OutlineSoft
+                    val statusTextColor = if (isPendingSync) BrandTealDeep else InkMuted
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .border(1.dp, outlineColor, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .clip(badgeShape)
+                            .border(BorderStroke(1.dp, outlineColor), badgeShape)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            text = report.statusLabel,
+                            text = statusLabel.toTitleCase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
                             color = statusTextColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
                         )
                     }
 
                     if (isOwnReport) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFFDE6D4))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .clip(badgeShape)
+                                .background(BrandTealTint)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) {
                             Text(
-                                text = "Yours",
-                                color = Color(0xFFB4501A),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                text = "Mine",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandTealDeep,
                             )
                         }
                     }
@@ -492,29 +557,37 @@ private fun ReportCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Distance & Relative Timestamp
                 val distanceText = when {
-                    report.distanceKm == null || report.distanceKm < 0.05 -> "Here"
-                    else -> String.format(Locale.US, "%.1f km", report.distanceKm)
+                    distanceKm == null || distanceKm < 0.05 -> "Here"
+                    else -> String.format(Locale.US, "%.1f km", distanceKm)
                 }
-                val timeText = formatRelativeTime(report.createdAt)
+                val timeText = formatRelativeTime(createdAt)
 
                 Text(
                     text = "$distanceText · $timeText",
-                    color = TextSecondary,
-                    fontSize = 11.5.sp
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkMuted,
                 )
             }
         }
     }
 }
 
+private fun String.toTitleCase(): String =
+    split(" ").joinToString(" ") { word ->
+        word.lowercase(Locale.US).replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString()
+        }
+    }
+
 @Composable
 fun ReportThumbnail(
     photoUrl: String?,
     animal: String,
-    isInjured: Boolean,
-    modifier: Modifier = Modifier
+    isInjured: Boolean = false,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(14.dp),
+    showBorder: Boolean = true,
 ) {
     val bitmap by produceState<ImageBitmap?>(initialValue = null, photoUrl) {
         value = if (photoUrl.isNullOrBlank() || !photoUrl.startsWith("http")) {
@@ -545,10 +618,23 @@ fun ReportThumbnail(
         }
     }
 
+    val placeholderRes = when (animal.trim().uppercase(Locale.US)) {
+        "CAT" -> R.drawable.placeholder_cat
+        "DOG" -> R.drawable.placeholder_dog
+        "BIRD" -> R.drawable.placeholder_bird
+        else -> R.drawable.placeholder_other
+    }
+
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
+            .clip(shape)
+            .then(
+                if (showBorder) {
+                    Modifier.border(BorderStroke(1.dp, OutlineSoft), shape)
+                } else {
+                    Modifier
+                }
+            ),
     ) {
         val img = bitmap
         if (img != null) {
@@ -556,129 +642,15 @@ fun ReportThumbnail(
                 bitmap = img,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
-            AnimalAvatarIllustration(
-                animal = animal,
-                isInjured = isInjured,
-                modifier = Modifier.fillMaxSize()
+            Image(
+                painter = painterResource(id = placeholderRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
-        }
-    }
-}
-
-@Composable
-private fun AnimalAvatarIllustration(
-    animal: String,
-    isInjured: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val isCat = animal.equals("CAT", ignoreCase = true)
-    val bgTint = if (isCat) Color(0xFFF6E7D8) else Color(0xFFF5DFD6)
-
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgTint),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val cx = w / 2f
-            val cy = h * 0.56f
-
-            if (isCat) {
-                val orangeFur = Color(0xFFE88D38)
-                val creamMuzzle = Color(0xFFFCE8D2)
-                val stripeBrown = Color(0xFFA85418)
-
-                // Pointed Ears
-                val leftEar = Path().apply {
-                    moveTo(cx - w * 0.28f, cy - h * 0.12f)
-                    lineTo(cx - w * 0.24f, cy - h * 0.36f)
-                    lineTo(cx - w * 0.06f, cy - h * 0.22f)
-                    close()
-                }
-                val rightEar = Path().apply {
-                    moveTo(cx + w * 0.28f, cy - h * 0.12f)
-                    lineTo(cx + w * 0.24f, cy - h * 0.36f)
-                    lineTo(cx + w * 0.06f, cy - h * 0.22f)
-                    close()
-                }
-                drawPath(leftEar, orangeFur)
-                drawPath(rightEar, orangeFur)
-
-                // Head
-                drawCircle(orangeFur, radius = w * 0.28f, center = Offset(cx, cy))
-
-                // Forehead stripes
-                for (dx in listOf(-0.07f, 0f, 0.07f)) {
-                    drawLine(
-                        color = stripeBrown,
-                        start = Offset(cx + w * dx, cy - h * 0.23f),
-                        end = Offset(cx + w * dx, cy - h * 0.13f),
-                        strokeWidth = 1.5.dp.toPx()
-                    )
-                }
-
-                // Muzzle & Eyes
-                drawCircle(creamMuzzle, radius = w * 0.11f, center = Offset(cx, cy + h * 0.07f))
-                drawCircle(TextPrimary, radius = 2.5.dp.toPx(), center = Offset(cx - w * 0.11f, cy - h * 0.02f))
-                drawCircle(TextPrimary, radius = 2.5.dp.toPx(), center = Offset(cx + w * 0.11f, cy - h * 0.02f))
-                drawCircle(Color(0xFFD96B6B), radius = 2.dp.toPx(), center = Offset(cx, cy + h * 0.04f))
-            } else {
-                val brownFur = Color(0xFF9C6644)
-                val earDark = Color(0xFF6F452B)
-                val creamMuzzle = Color(0xFFF6E3CE)
-
-                // Floppy Ears
-                drawRoundRect(
-                    color = earDark,
-                    topLeft = Offset(cx - w * 0.36f, cy - h * 0.12f),
-                    size = Size(w * 0.16f, h * 0.34f),
-                    cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
-                )
-                drawRoundRect(
-                    color = earDark,
-                    topLeft = Offset(cx + w * 0.20f, cy - h * 0.12f),
-                    size = Size(w * 0.16f, h * 0.34f),
-                    cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
-                )
-
-                // Head
-                drawCircle(brownFur, radius = w * 0.27f, center = Offset(cx, cy))
-
-                // Muzzle & Nose
-                drawCircle(creamMuzzle, radius = w * 0.13f, center = Offset(cx, cy + h * 0.08f))
-                drawCircle(TextPrimary, radius = 2.5.dp.toPx(), center = Offset(cx - w * 0.10f, cy - h * 0.02f))
-                drawCircle(TextPrimary, radius = 2.5.dp.toPx(), center = Offset(cx + w * 0.10f, cy - h * 0.02f))
-                drawCircle(TextPrimary, radius = 3.dp.toPx(), center = Offset(cx, cy + h * 0.04f))
-            }
-
-            // Medical First-Aid Bandage Badge if Critical/Injured
-            if (isInjured) {
-                val badgeCenter = Offset(cx + w * 0.14f, cy - h * 0.22f)
-                val badgeW = w * 0.14f
-                val badgeH = w * 0.10f
-                drawRoundRect(
-                    color = Color.White,
-                    topLeft = Offset(badgeCenter.x - badgeW / 2f, badgeCenter.y - badgeH / 2f),
-                    size = Size(badgeW, badgeH),
-                    cornerRadius = CornerRadius(w * 0.026f, w * 0.026f)
-                )
-                drawRect(
-                    color = CriticalRed,
-                    topLeft = Offset(badgeCenter.x - w * 0.011f, badgeCenter.y - w * 0.031f),
-                    size = Size(w * 0.022f, w * 0.062f)
-                )
-                drawRect(
-                    color = CriticalRed,
-                    topLeft = Offset(badgeCenter.x - w * 0.031f, badgeCenter.y - w * 0.011f),
-                    size = Size(w * 0.062f, w * 0.022f)
-                )
-            }
         }
     }
 }
@@ -689,11 +661,140 @@ private fun formatRelativeTime(timestamp: Timestamp?): String {
     if (diffMillis < 60_000L) return "Just now"
 
     val minutes = diffMillis / 60_000L
-    if (minutes < 60) return "$minutes min ago"
+    if (minutes < 60) return "$minutes minutes ago"
 
     val hours = diffMillis / 3_600_000L
-    if (hours < 24) return "$hours h ago"
+    if (hours < 24) return "$hours hours ago"
 
     val days = diffMillis / 86_400_000L
-    return "$days d ago"
+    return "$days days ago"
+}
+
+@Preview(showBackground = true, name = "1. Header & Sync Banners")
+@Composable
+private fun HomeHeaderAndBannersPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            HomeHeader(
+                reportCount = 3,
+                isRefreshing = false,
+                lastUpdatedLabel = "Updated just now",
+                hasUnreadNotifications = true,
+                onNotificationClick = {},
+                onRefreshClick = {},
+            )
+            HomeHeader(
+                reportCount = 0,
+                isRefreshing = true,
+                lastUpdatedLabel = "Updated 2m ago",
+                hasUnreadNotifications = false,
+                onNotificationClick = {},
+                onRefreshClick = {},
+            )
+            PendingSyncBanner(
+                pendingCount = 2,
+                failedCount = 0,
+                failedMessage = null,
+                onSyncNow = {},
+            )
+            PendingSyncBanner(
+                pendingCount = 0,
+                failedCount = 1,
+                failedMessage = "Network timeout while uploading photo.",
+                onSyncNow = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "2. Filter Chips")
+@Composable
+private fun FilterChipsPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FilterChipsRow(
+                activeFilters = emptySet(),
+                onToggleFilter = {},
+            )
+            FilterChipsRow(
+                activeFilters = ReportFilter.entries
+                    .filter { it != ReportFilter.ALL }
+                    .take(2)
+                    .toSet(),
+                onToggleFilter = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "3. Report Cards")
+@Composable
+private fun ReportCardsPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ReportCardContent(
+                title = "Limping orange tabby near bakery",
+                animal = "CAT",
+                photoUrl = null,
+                severityLabel = "Critical",
+                statusLabel = "Needs help",
+                isPendingSync = false,
+                isOwnReport = true,
+                distanceKm = 0.4,
+                createdAt = null,
+                onClick = {},
+            )
+            ReportCardContent(
+                title = "Injured stray puppy by market gate",
+                animal = "DOG",
+                photoUrl = null,
+                severityLabel = "High",
+                statusLabel = "In progress",
+                isPendingSync = true,
+                isOwnReport = false,
+                distanceKm = 0.02,
+                createdAt = null,
+                onClick = {},
+            )
+            ReportCardContent(
+                title = "Grounded dove with hurt wing",
+                animal = "BIRD",
+                photoUrl = null,
+                severityLabel = "Low",
+                statusLabel = "Needs help",
+                isPendingSync = false,
+                isOwnReport = false,
+                distanceKm = 1.3,
+                createdAt = null,
+                onClick = {},
+            )
+            ReportCardContent(
+                title = "Lost rabbit spotted near park",
+                animal = "OTHER",
+                photoUrl = null,
+                severityLabel = "Missing",
+                statusLabel = "Needs help",
+                isPendingSync = false,
+                isOwnReport = false,
+                distanceKm = 1.8,
+                createdAt = null,
+                onClick = {},
+            )
+        }
+    }
 }
