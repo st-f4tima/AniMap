@@ -127,7 +127,6 @@ class ReportRepository(
         }
         val reg = reportsCollection
             .whereEqualTo("claimedBy", uid)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(limit.coerceAtLeast(1L))
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
@@ -137,11 +136,12 @@ class ReportRepository(
                 }
                 val items = snapshot?.documents?.mapNotNull { doc ->
                     runCatching { doc.toReport(doc.metadata.hasPendingWrites()) }.getOrNull()
-                }.orEmpty()
+                }.orEmpty().sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
                 trySend(items)
             }
         awaitClose { reg.remove() }
     }
+
     fun observeMyReports(uid: String, limit: Long = DEFAULT_PAGE_SIZE): Flow<List<Report>> {
         if (uid.isBlank() || uid == "demo_user") {
             return kotlinx.coroutines.flow.flowOf(emptyList())
@@ -149,7 +149,6 @@ class ReportRepository(
         val remoteFlow = callbackFlow {
             val reg = reportsCollection
                 .whereEqualTo("reporterUid", uid)
-                .orderBy("createdAt", Query.Direction.DESCENDING)
                 .limit(limit.coerceAtLeast(1L))
                 .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                     if (error != null) {
@@ -159,7 +158,7 @@ class ReportRepository(
                     }
                     val items = snapshot?.documents?.mapNotNull { doc ->
                         runCatching { doc.toReport(doc.metadata.hasPendingWrites()) }.getOrNull()
-                    }.orEmpty()
+                    }.orEmpty().sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
                     trySend(items)
                 }
             awaitClose { reg.remove() }
@@ -184,7 +183,7 @@ class ReportRepository(
                         severity = p.severity.name,
                         description = p.description,
                         reporterFirstName = p.reporterFirstName,
-                        photoUrl = p.photoUrl,
+                        photoUrl = p.photoUrl ?: outbox.photoFile(p)?.let { android.net.Uri.fromFile(it).toString() },
                         isPendingSync = p.state != SyncState.SYNCED
                     )
                 }
@@ -736,13 +735,18 @@ class ReportRepository(
         return try {
             val lastLoc = fusedLocationClient.lastLocation.await()
             if (lastLoc != null) {
-                lastLoc.latitude to lastLoc.longitude
-            } else {
-                val freshLoc = fusedLocationClient
-                    .getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
-                    .await()
-                freshLoc?.let { it.latitude to it.longitude }
+                return lastLoc.latitude to lastLoc.longitude
             }
+            val balancedLoc = fusedLocationClient
+                .getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+                .await()
+            if (balancedLoc != null) {
+                return balancedLoc.latitude to balancedLoc.longitude
+            }
+            val highAccLoc = fusedLocationClient
+                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .await()
+            highAccLoc?.let { it.latitude to it.longitude }
         } catch (_: Exception) {
             null
         }
