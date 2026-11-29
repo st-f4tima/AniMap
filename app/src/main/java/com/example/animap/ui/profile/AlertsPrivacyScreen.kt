@@ -16,8 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -176,7 +176,7 @@ fun AlertsPrivacyScreen(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Lock,
+                                imageVector = Icons.Rounded.Lock,
                                 contentDescription = null,
                                 tint = BrandTealDeep,
                                 modifier = Modifier.size(13.dp)
@@ -231,7 +231,7 @@ fun AlertsPrivacyScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         AniMapIconCircle(
-                            icon = Icons.Outlined.Shield,
+                            icon = Icons.Rounded.Shield,
                             containerColor = SurfaceWhite,
                             contentColor = BrandTealDeep,
                             size = 34.dp,

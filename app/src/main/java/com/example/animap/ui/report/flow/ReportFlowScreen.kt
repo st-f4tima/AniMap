@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -214,10 +214,10 @@ internal fun ReportFlowScaffold(
 @Composable
 private fun FlowHeader(step: FlowStep, onClose: () -> Unit) {
     val title = when (step) {
-        FlowStep.PHOTO -> "Take a photo"
-        FlowStep.LOCATION -> "Where is the animal?"
-        FlowStep.CONDITION -> "What's the situation?"
-        FlowStep.REVIEW -> "Add details and send"
+        FlowStep.PHOTO -> "TAKE A PHOTO"
+        FlowStep.LOCATION -> "LOCATE THE ANIMAL"
+        FlowStep.CONDITION -> "WHAT'S THE SITUATION?"
+        FlowStep.REVIEW -> "ADD DETAILS & SUBMIT"
     }
     Box(
         Modifier
@@ -225,14 +225,14 @@ private fun FlowHeader(step: FlowStep, onClose: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         AniMapIconButton(
-            icon = Icons.Outlined.Close,
+            icon = Icons.Rounded.Close,
             contentDescription = "Close",
             modifier = Modifier.align(Alignment.CenterStart),
             onClick = onClose,
         )
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "Step ${step.ordinal + 1} of 4",
+                "STEP ${step.ordinal + 1} OF 4",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = InkBrownSoft,
@@ -266,7 +266,7 @@ private fun BottomBar(
         ) {
             when (state.step) {
                 FlowStep.PHOTO -> {
-                    if (state.photo == null) LinkButton("Skip photo", onSkip)
+                    if (state.photo == null) LinkButton("Skip Photo", onSkip)
                     AniMapButton(
                         text = "Next: Location",
                         onClick = onNext,

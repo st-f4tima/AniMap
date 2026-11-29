@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,10 +31,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.animap.data.model.Report
 import com.example.animap.ui.components.AniMapIconButton
 import com.example.animap.ui.home.ReportThumbnail
+import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.BrandAmber
 import com.example.animap.ui.theme.BrandOrange
 import com.example.animap.ui.theme.BrandTealDeep
@@ -62,6 +64,7 @@ internal fun HeroHeaderSection(
 ) {
     val heroBg = if (report.animal.equals("CAT", ignoreCase = true)) SurfaceLow else SurfaceMid
     val badgeShape = RoundedCornerShape(6.dp)
+    val buttonShape = RoundedCornerShape(14.dp)
 
     Box(
         modifier = Modifier
@@ -87,22 +90,24 @@ internal fun HeroHeaderSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             AniMapIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "Back",
+                shape = buttonShape,
                 containerColor = Cream.copy(alpha = 0.94f),
                 border = BorderStroke(1.5.dp, OutlineSoft),
-                modifier = Modifier.shadow(2.dp, CircleShape),
+                modifier = Modifier.shadow(2.dp, buttonShape),
                 onClick = onBack,
             )
 
             if (showShareButton) {
                 AniMapIconButton(
-                    icon = Icons.Outlined.Share,
+                    icon = Icons.Rounded.Share,
                     contentDescription = "Share report",
+                    shape = buttonShape,
                     containerColor = Cream.copy(alpha = 0.94f),
                     iconSize = 20.dp,
                     border = BorderStroke(1.5.dp, OutlineSoft),
-                    modifier = Modifier.shadow(2.dp, CircleShape),
+                    modifier = Modifier.shadow(2.dp, buttonShape),
                     onClick = onShare,
                 )
             }
@@ -219,7 +224,7 @@ internal fun StatusAndTitleHeader(
                     if (dist != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Outlined.LocationOn,
+                                imageVector = Icons.Rounded.LocationOn,
                                 contentDescription = null,
                                 tint = InkBrownSoft,
                                 modifier = Modifier.size(16.dp)
@@ -301,3 +306,98 @@ fun String.toTitleCase(): String =
             if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString()
         }
     }
+
+private fun previewHeaderReport(
+    animal: String = "CAT",
+    severity: String = "CRITICAL",
+    status: String = "NEEDS_HELP",
+    distanceKm: Double? = 0.6,
+): Report = Report(
+    id = "rep_header_1",
+    animal = animal,
+    condition = "INJURED",
+    severity = severity,
+    status = status,
+    lat = 14.0682,
+    lng = 121.3256,
+    reporterId = "user_maya",
+    reporterFirstName = "Maya",
+    shareFirstName = true,
+    distanceKm = distanceKm,
+)
+
+@Preview(showBackground = true, name = "1. Hero Header Section")
+@Composable
+private fun HeroHeaderSectionPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier.background(Cream),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HeroHeaderSection(
+                report = previewHeaderReport(animal = "CAT"),
+                isOwnReport = true,
+                showShareButton = true,
+                onBack = {},
+                onShare = {},
+            )
+            HeroHeaderSection(
+                report = previewHeaderReport(animal = "DOG"),
+                isOwnReport = false,
+                showShareButton = false,
+                onBack = {},
+                onShare = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "2. Status & Title Headers")
+@Composable
+private fun StatusAndTitleHeaderPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            StatusAndTitleHeader(
+                report = previewHeaderReport(severity = "CRITICAL", status = "NEEDS_HELP", distanceKm = 0.6),
+                isCompleted = false,
+                isClaimedByYou = false,
+                isClaimedByOther = false,
+                isOwnReport = false,
+                reporterName = "Maya Santos",
+                reportedAtLabel = "15 min ago",
+            )
+            StatusAndTitleHeader(
+                report = previewHeaderReport(animal = "DOG", severity = "HIGH", status = "IN_PROGRESS"),
+                isCompleted = false,
+                isClaimedByYou = true,
+                isClaimedByOther = false,
+                isOwnReport = false,
+                reporterName = "Maya",
+                reportedAtLabel = "25 min ago",
+            )
+            StatusAndTitleHeader(
+                report = previewHeaderReport(animal = "BIRD", severity = "LOW", status = "NEEDS_HELP", distanceKm = 0.02),
+                isCompleted = false,
+                isClaimedByYou = false,
+                isClaimedByOther = false,
+                isOwnReport = true,
+                reporterName = "You",
+                reportedAtLabel = "5 min ago",
+            )
+            StatusAndTitleHeader(
+                report = previewHeaderReport(severity = "MEDIUM", status = "FED"),
+                isCompleted = true,
+                isClaimedByYou = false,
+                isClaimedByOther = false,
+                isOwnReport = false,
+                reporterName = "Carlos Mendoza",
+                reportedAtLabel = "2 h ago",
+            )
+        }
+    }
+}

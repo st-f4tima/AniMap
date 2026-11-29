@@ -20,7 +20,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,11 +41,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.NearMe
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,12 +69,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -89,14 +92,21 @@ import com.example.animap.ui.components.AniMapIconButton
 import com.example.animap.ui.components.BottomBarHeight
 import com.example.animap.ui.home.ReportThumbnail
 import com.example.animap.ui.onboarding.EnsureLocationReady
+import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandOrange
+import com.example.animap.ui.theme.BrandSand
 import com.example.animap.ui.theme.BrandTeal
 import com.example.animap.ui.theme.BrandTealDark
 import com.example.animap.ui.theme.BrandTealDeep
 import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.ErrorRedTint
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkMuted
 import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SurfaceLow
 import com.example.animap.ui.theme.SurfaceWhite
+import com.example.animap.ui.theme.WarningContainer
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -304,14 +314,14 @@ fun MapScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // ---------- Top overlay: search, chips, count + radius ----------
+        // ---------- Top overlay: search, range bar, symbol filter bar ----------
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SearchBar(
                 query = state.query,
@@ -320,28 +330,19 @@ fun MapScreen(
                 onFilterClick = { showLegendSheet = true },
             )
 
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                MapFilter.entries.forEach { f ->
-                    FilterChip(
-                        label = f.label,
-                        dot = f.kind?.color(),
-                        selected = state.filter == f,
-                        onClick = {
-                            activeCluster = null
-                            vm.onFilter(f)
-                        },
-                    )
-                }
-            }
+            RangeControlBar(
+                count = inRange,
+                selectedKm = state.radiusKm,
+                onSelectKm = vm::onRadius,
+            )
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CountPill(inRange)
-                Spacer(Modifier.weight(1f))
-                RadiusToggle(selectedKm = state.radiusKm, onSelect = vm::onRadius)
-            }
+            SymbolFilterRow(
+                activeFilter = state.filter,
+                onSelectFilter = {
+                    activeCluster = null
+                    vm.onFilter(it)
+                },
+            )
         }
 
         // ---------- Locate button + preview sheet ----------
@@ -358,7 +359,7 @@ fun MapScreen(
                 horizontalArrangement = Arrangement.End,
             ) {
                 AniMapIconButton(
-                    icon = Icons.Outlined.MyLocation,
+                    icon = Icons.Rounded.MyLocation,
                     contentDescription = "Center on my location",
                     contentColor = BrandTealDeep,
                     size = 52.dp,
@@ -588,7 +589,7 @@ private fun SearchBar(
     onFilterClick: () -> Unit,
 ) {
     Surface(
-        shape = CircleShape,
+        shape = RoundedCornerShape(18.dp),
         color = SurfaceWhite,
         shadowElevation = 4.dp,
         modifier = Modifier
@@ -599,7 +600,7 @@ private fun SearchBar(
             Modifier.padding(start = 18.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.Search, contentDescription = null, tint = InkBrown)
+            Icon(Icons.Rounded.Search, contentDescription = null, tint = InkBrown)
             Spacer(Modifier.width(12.dp))
             BasicTextField(
                 value = query,
@@ -612,19 +613,19 @@ private fun SearchBar(
                     if (query.isEmpty()) {
                         Text(
                             text = "Search condition, status, or animal",
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = InkMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    inner()
                 },
             )
             if (query.isNotEmpty()) {
                 AniMapIconButton(
-                    icon = Icons.Outlined.Close,
+                    icon = Icons.Rounded.Close,
                     contentDescription = "Clear search",
+                    shape = RoundedCornerShape(10.dp),
                     containerColor = Color.Transparent,
                     contentColor = InkMuted,
                     border = null,
@@ -635,8 +636,9 @@ private fun SearchBar(
                 Spacer(Modifier.width(4.dp))
             }
             AniMapIconButton(
-                icon = Icons.Outlined.Tune,
+                icon = Icons.Rounded.Tune,
                 contentDescription = "Pin legend",
+                shape = RoundedCornerShape(12.dp),
                 containerColor = BrandTealTint,
                 contentColor = BrandTealDeep,
                 border = null,
@@ -770,15 +772,15 @@ private fun MapLegendSheetContent(
                     Surface(
                         shape = CircleShape,
                         color = kind.color(),
-                        border = if (kind == PinKind.UNVERIFIED) BorderStroke(1.5.dp, InkBrown) else null,
+                        border = BorderStroke(1.5.dp, kind.outlineColor()),
                         modifier = Modifier.size(32.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = kind.glyph(),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = kind.onColor(),
+                            Icon(
+                                imageVector = kind.icon(),
+                                contentDescription = null,
+                                tint = kind.onColor(),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
@@ -801,77 +803,125 @@ private fun MapLegendSheetContent(
     }
 }
 
+private fun PinKind?.filterPastelColor(): Color = when (this) {
+    null -> BrandTealTint
+    PinKind.CRITICAL -> ErrorRedTint
+    PinKind.URGENT -> lerp(BrandOrange, SurfaceWhite, 0.82f)
+    PinKind.MODERATE -> WarningContainer
+    PinKind.UNVERIFIED -> lerp(BrandSand, SurfaceWhite, 0.45f)
+    PinKind.RESOLVED -> BrandTealTint
+}
+
 @Composable
-private fun FilterChip(label: String, dot: Color?, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) BrandTealDeep else SurfaceWhite,
-        shadowElevation = 2.dp,
+private fun SymbolFilterRow(
+    activeFilter: MapFilter,
+    onSelectFilter: (MapFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (dot != null) {
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .background(dot, CircleShape)
-                )
-                Spacer(Modifier.width(6.dp))
+        MapFilter.entries.forEach { filter ->
+            val kind = filter.kind
+            val isSelected = activeFilter == filter
+
+            val containerColor = when {
+                !isSelected -> kind.filterPastelColor()
+                kind == null -> BrandTealDeep
+                kind == PinKind.UNVERIFIED -> InkBrown
+                else -> kind.color()
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (selected) SurfaceWhite else InkBrown,
-            )
+            val contentColor = when {
+                !isSelected -> kind?.outlineColor() ?: BrandTealDeep
+                kind == null || kind == PinKind.UNVERIFIED -> SurfaceWhite
+                else -> kind.onColor()
+            }
+
+            Surface(
+                onClick = { onSelectFilter(filter) },
+                shape = RoundedCornerShape(14.dp),
+                color = containerColor,
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = kind?.icon() ?: Icons.Rounded.Layers,
+                        contentDescription = filter.label,
+                        tint = contentColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun CountPill(count: Int) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = SurfaceWhite,
-        shadowElevation = 2.dp,
-    ) {
-        Text(
-            text = if (count == 1) "1 report in range" else "$count reports in range",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = InkBrown,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-        )
-    }
-}
+private fun RangeControlBar(
+    count: Int,
+    selectedKm: Int,
+    onSelectKm: (Int) -> Unit,
+) {
+    // Inherits Nunito from bodyMedium with tabular figures so all numbers share the same baseline
+    val barTextStyle = MaterialTheme.typography.bodyMedium.copy(
+        fontSize = 13.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum",
+    )
 
-@Composable
-private fun RadiusToggle(selectedKm: Int, onSelect: (Int) -> Unit) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = SurfaceWhite,
+        border = BorderStroke(1.dp, OutlineSoft),
         shadowElevation = 3.dp,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(4.dp)) {
-            listOf(1, 2).forEach { km ->
-                val isSelected = km == selectedKm
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isSelected) BrandTealDeep else Color.Transparent)
-                        .clickable { onSelect(km) }
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(BrandTealDeep, CircleShape)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (count == 1) "1 REPORT" else "$count REPORTS",
+                style = barTextStyle,
+                color = InkBrown,
+            )
+            Spacer(Modifier.weight(1f))
+            Surface(
+                shape = RoundedCornerShape(11.dp),
+                color = Cream,
+            ) {
+                Row(
+                    modifier = Modifier.padding(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "$km km",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isSelected) SurfaceWhite else InkBrown,
-                    )
+                    listOf(1, 2).forEach { km ->
+                        val isSelected = km == selectedKm
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (isSelected) BrandTealDeep else Color.Transparent)
+                                .clickable { onSelectKm(km) }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "$km km",
+                                style = barTextStyle,
+                                color = if (isSelected) SurfaceWhite else InkBrown,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -962,7 +1012,7 @@ private fun ReportPreviewSheet(
                 Spacer(Modifier.width(12.dp))
 
                 AniMapIconButton(
-                    icon = Icons.Outlined.NearMe,
+                    icon = Icons.Rounded.NearMe,
                     contentDescription = "Directions",
                     containerColor = BrandTealTint,
                     contentColor = BrandTealDeep,
@@ -1038,6 +1088,158 @@ private fun openDirections(context: Context, to: GeoPoint) {
             context.startActivity(fallback)
         } catch (_: Exception) {
             // No maps app installed
+        }
+    }
+}
+
+// =====================================================================
+// Previews
+// =====================================================================
+
+private fun sampleMapReports(): List<MapReport> {
+    val now = System.currentTimeMillis()
+    return listOf(
+        MapReport(
+            id = "rep_1",
+            title = "Injured tabby cat near plaza gate",
+            animal = "CAT",
+            kind = PinKind.CRITICAL,
+            status = "Needs Help",
+            photoUrl = null,
+            position = GeoPoint(14.0682, 121.3256),
+            createdAtMillis = now - 12 * 60_000L,
+        ),
+        MapReport(
+            id = "rep_2",
+            title = "Limping brown dog by market",
+            animal = "DOG",
+            kind = PinKind.URGENT,
+            status = "In Progress",
+            photoUrl = null,
+            position = GeoPoint(14.0695, 121.3270),
+            createdAtMillis = now - 45 * 60_000L,
+        ),
+        MapReport(
+            id = "rep_3",
+            title = "Hungry puppy fed near lake",
+            animal = "DOG",
+            kind = PinKind.RESOLVED,
+            status = "Fed",
+            photoUrl = null,
+            position = GeoPoint(14.0710, 121.3242),
+            createdAtMillis = now - 2 * 3_600_000L,
+        ),
+    )
+}
+
+@Preview(showBackground = true, heightDp = 760, name = "1. Map Overlay & Report Preview")
+@Composable
+private fun MapOverlayAndPreviewSheetPreview() {
+    val sampleReport = remember { sampleMapReports().first() }
+
+    AniMapTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SurfaceLow)
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SearchBar(
+                    query = "",
+                    onQueryChange = {},
+                    onClearQuery = {},
+                    onFilterClick = {},
+                )
+
+                RangeControlBar(
+                    count = 7,
+                    selectedKm = 1,
+                    onSelectKm = {},
+                )
+
+                SymbolFilterRow(
+                    activeFilter = MapFilter.ALL,
+                    onSelectFilter = {},
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(bottom = BottomBarHeight),
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(end = 16.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    AniMapIconButton(
+                        icon = Icons.Rounded.MyLocation,
+                        contentDescription = "Center on my location",
+                        contentColor = BrandTealDeep,
+                        size = 52.dp,
+                        modifier = Modifier.shadow(4.dp, CircleShape),
+                        onClick = {},
+                    )
+                }
+
+                ReportPreviewSheet(
+                    report = sampleReport,
+                    distanceKm = 0.6,
+                    hasExactPin = false,
+                    onViewDetails = {},
+                    onDirections = {},
+                )
+            }
+
+            AniMapBottomBar(
+                selected = "Map",
+                onNavigate = {},
+                onReport = {},
+                tasksBadge = 2,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "2. Map Pin Guide Sheet")
+@Composable
+private fun MapLegendSheetPreview() {
+    AniMapTheme {
+        Surface(color = SurfaceWhite) {
+            Box(modifier = Modifier.padding(top = 16.dp)) {
+                MapLegendSheetContent(
+                    activeFilter = MapFilter.ALL,
+                    onSelectFilter = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "3. Cluster Reports Sheet")
+@Composable
+private fun ClusterReportsSheetPreview() {
+    val reports = remember { sampleMapReports() }
+
+    AniMapTheme {
+        Surface(color = SurfaceWhite) {
+            Box(modifier = Modifier.padding(top = 16.dp)) {
+                ClusterReportsSheetContent(
+                    reports = reports,
+                    userCenter = GeoPoint(14.0680, 121.3250),
+                    onSelectReport = {},
+                )
+            }
         }
     }
 }

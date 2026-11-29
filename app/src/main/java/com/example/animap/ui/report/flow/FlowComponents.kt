@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -273,7 +273,7 @@ internal fun AnimalAvatar(
             AnimalKind.DOG -> Canvas(Modifier.fillMaxSize(0.9f)) { dogFace(injured) }
             AnimalKind.CAT -> Canvas(Modifier.fillMaxSize(0.9f)) { catFace(injured) }
             else -> Icon(
-                Icons.Outlined.Pets,
+                Icons.Rounded.Pets,
                 contentDescription = null,
                 tint = InkBrown,
                 modifier = Modifier.fillMaxSize(0.5f),

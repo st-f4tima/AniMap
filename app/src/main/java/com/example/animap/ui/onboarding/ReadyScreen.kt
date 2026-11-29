@@ -30,12 +30,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Pets
-import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -81,19 +81,19 @@ private data class Tip(
 private fun tipsFor(role: Role): List<Tip> = when (role) {
     Role.VOLUNTEER -> listOf(
         Tip(
-            icon = Icons.Outlined.Map,
+            icon = Icons.Rounded.Map,
             tileColor = BrandTeal,
             title = "Find cases near you",
             body = "Pins on the map show animals around you, most urgent first.",
         ),
         Tip(
-            icon = Icons.Outlined.FavoriteBorder,
+            icon = Icons.Rounded.FavoriteBorder,
             tileColor = BrandAmber,
             title = "Claim a case",
             body = "Tap Claim so others know you're on it. You can release it any time.",
         ),
         Tip(
-            icon = Icons.Outlined.Notifications,
+            icon = Icons.Rounded.Notifications,
             tileColor = BrandOrange,
             title = "Update as you go",
             body = "Mark en route, treated or rescued so reporters see progress.",
@@ -101,19 +101,19 @@ private fun tipsFor(role: Role): List<Tip> = when (role) {
     )
     Role.REPORTER -> listOf(
         Tip(
-            icon = Icons.Outlined.PhotoCamera,
+            icon = Icons.Rounded.PhotoCamera,
             tileColor = BrandAmber,
             title = "Report in seconds",
             body = "Snap a photo, confirm the spot and send. No signal? It saves and sends later.",
         ),
         Tip(
-            icon = Icons.Outlined.Map,
+            icon = Icons.Rounded.Map,
             tileColor = BrandTeal,
             title = "See what's nearby",
             body = "Pins on the map show animals around you by urgency.",
         ),
         Tip(
-            icon = Icons.Outlined.Notifications,
+            icon = Icons.Rounded.Notifications,
             tileColor = BrandOrange,
             title = "Follow your reports",
             body = "Get updates as volunteers claim and respond.",
@@ -246,7 +246,7 @@ private fun Hero() {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Outlined.Pets,
+                imageVector = Icons.Rounded.Pets,
                 contentDescription = null,
                 tint = InkBrown,
                 modifier = Modifier.size(64.dp),
@@ -254,14 +254,14 @@ private fun Hero() {
         }
 
         FloatingBadge(
-            icon = Icons.Outlined.Notifications,
+            icon = Icons.Rounded.Notifications,
             color = BrandOrange,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = (-8).dp, y = 16.dp),
         )
         FloatingBadge(
-            icon = Icons.Outlined.LocationOn,
+            icon = Icons.Rounded.LocationOn,
             color = BrandAmber,
             modifier = Modifier
                 .align(Alignment.BottomStart)

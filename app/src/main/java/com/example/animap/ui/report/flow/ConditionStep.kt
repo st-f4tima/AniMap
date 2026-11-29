@@ -1,5 +1,7 @@
 package com.example.animap.ui.report.flow
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,17 +19,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Pets
-import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,24 +43,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.animap.R
 import com.example.animap.data.outbox.AnimalKind
 import com.example.animap.data.outbox.Condition
 import com.example.animap.data.outbox.Factor
 import com.example.animap.data.outbox.Severity
-import com.example.animap.ui.components.AniMapIconCircle
 import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandAmber
+import com.example.animap.ui.theme.BrandOrange
+import com.example.animap.ui.theme.BrandSand
 import com.example.animap.ui.theme.BrandTealDeep
 import com.example.animap.ui.theme.BrandTealTint
 import com.example.animap.ui.theme.Cream
+import com.example.animap.ui.theme.ErrorRed
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
+import com.example.animap.ui.theme.InkMuted
 import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SurfaceLow
 import com.example.animap.ui.theme.SurfaceMid
 import com.example.animap.ui.theme.SurfaceWhite
+import java.util.Locale
 
 @Composable
 internal fun ConditionStep(
@@ -69,81 +86,131 @@ internal fun ConditionStep(
     var showSeverityDialog by remember { mutableStateOf(false) }
 
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FieldLabel("Animal")
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // 1. Animal Selection Card
+        SectionCard(
+            eyebrow = "SELECT ONE",
+            title = "Animal",
         ) {
-            AnimalKind.entries.forEach { a ->
-                AnimalCard(a.label, state.animal == a, { onAnimal(a) }, Modifier.weight(1f))
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        FieldLabel("Condition")
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(SurfaceMid)
-                .padding(4.dp)
-                .selectableGroup(),
-        ) {
-            Condition.entries.forEach { c ->
-                val selected = c == state.condition
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (selected) SurfaceWhite else Color.Transparent)
-                        .selectable(selected = selected, role = Role.RadioButton, onClick = { onCondition(c) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = c.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (selected) BrandTealDeep else InkBrownSoft,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AnimalKind.entries.forEach { kind ->
+                    AnimalCard(
+                        kind = kind,
+                        selected = state.animal == kind,
+                        onClick = { onAnimal(kind) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        FieldLabel("What do you see? Check all that apply")
-        Factor.entries.chunked(2).forEach { pair ->
+        // 2. Condition Selection Card
+        SectionCard(
+            eyebrow = "CURRENT STATE",
+            title = "Condition",
+        ) {
             Row(
-                Modifier
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SurfaceLow)
+                    .border(1.dp, OutlineSoft, RoundedCornerShape(12.dp))
+                    .padding(4.dp)
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                pair.forEach { f ->
-                    FactorItem(f.label, f in state.factors, { onFactor(f) }, Modifier.weight(1f))
+                Condition.entries.forEach { c ->
+                    val selected = c == state.condition
+                    val tabShape = RoundedCornerShape(9.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 33.dp)
+                            .clip(tabShape)
+                            .background(if (selected) BrandTealTint else Color.Transparent)
+                            .then(
+                                if (selected) {
+                                    Modifier.border(1.5.dp, BrandTealDeep, tabShape)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { onCondition(c) },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = c.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            color = if (selected) BrandTealDeep else InkBrownSoft,
+                        )
+                    }
                 }
             }
         }
 
+        // 3. Observations Card
+        SectionCard(
+            eyebrow = "CHECK ALL THAT APPLY",
+            title = "What do you see?",
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Factor.entries.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        pair.forEach { f ->
+                            FactorItem(
+                                label = f.label,
+                                checked = f in state.factors,
+                                onToggle = { onFactor(f) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Severity Card
+        SeverityCard(state = state, onChange = { showSeverityDialog = true })
+
         Spacer(Modifier.height(8.dp))
-        SeverityCard(state, onChange = { showSeverityDialog = true })
-        Spacer(Modifier.height(16.dp))
     }
 
     if (showSeverityDialog) {
         AlertDialog(
             onDismissRequest = { showSeverityDialog = false },
             containerColor = SurfaceWhite,
-            title = { Text("Change severity", fontWeight = FontWeight.Bold, color = InkBrown) },
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(
+                    text = "Change severity",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = InkBrown,
+                )
+            },
             text = {
-                Column(Modifier.selectableGroup()) {
+                Column(
+                    modifier = Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     listOf(
                         Severity.CRITICAL to "Needs help right now",
                         Severity.HIGH to "Needs help soon",
@@ -151,11 +218,24 @@ internal fun ConditionStep(
                         Severity.LOW to "Not urgent",
                     ).forEach { (sev, hint) ->
                         val selected = sev == state.severity
+                        val itemShape = RoundedCornerShape(12.dp)
                         Row(
-                            Modifier
+                            modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
-                                .selectable(selected = selected, role = Role.RadioButton, onClick = { onSeverity(sev) }),
+                                .clip(itemShape)
+                                .background(if (selected) BrandTealTint else SurfaceLow)
+                                .border(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) BrandTealDeep else OutlineSoft,
+                                    shape = itemShape,
+                                )
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSeverity(sev) },
+                                )
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -164,14 +244,14 @@ internal fun ConditionStep(
                                 onClick = null,
                                 colors = RadioButtonDefaults.colors(selectedColor = BrandTealDeep),
                             )
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
+                                SeverityBadge(severity = sev)
+                                Spacer(Modifier.height(3.dp))
                                 Text(
-                                    sev.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = InkBrown,
+                                    text = hint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = InkBrownSoft,
                                 )
-                                Text(hint, style = MaterialTheme.typography.bodySmall, color = InkBrownSoft)
                             }
                         }
                     }
@@ -194,60 +274,156 @@ internal fun ConditionStep(
 }
 
 @Composable
-private fun AnimalCard(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(18.dp)
+private fun SectionCard(
+    title: String,
+    eyebrow: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        color = SurfaceWhite,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, OutlineSoft),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (eyebrow != null) {
+                    Text(
+                        text = eyebrow,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        color = InkMuted,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = InkBrown,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun AnimalCard(
+    kind: AnimalKind,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cardShape = RoundedCornerShape(14.dp)
+    val iconRes = when (kind.name.uppercase(Locale.US)) {
+        "CAT" -> R.drawable.ic_animal_cat
+        "DOG" -> R.drawable.ic_animal_dog
+        "BIRD" -> R.drawable.ic_animal_bird
+        else -> R.drawable.ic_animal_other
+    }
+    val iconTint = if (selected) BrandTealDeep else InkBrown
+
     Column(
-        modifier
-            .heightIn(min = 92.dp)
-            .clip(shape)
-            .background(if (selected) BrandTealTint else SurfaceWhite)
-            .border(if (selected) 2.dp else 1.dp, if (selected) BrandTealDeep else OutlineSoft, shape)
+        modifier = modifier
+            .heightIn(min = 104.dp)
+            .clip(cardShape)
+            .background(if (selected) BrandTealTint else SurfaceLow)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) BrandTealDeep else OutlineSoft,
+                shape = cardShape,
+            )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(8.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AniMapIconCircle(
-            icon = Icons.Outlined.Pets,
-            containerColor = if (selected) SurfaceWhite else SurfaceMid,
-            contentColor = if (selected) BrandTealDeep else InkBrown,
-            size = 38.dp,
-            iconSize = 20.dp,
-        )
-        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(CircleShape)
+                .background(if (selected) SurfaceWhite else SurfaceMid)
+                .border(
+                    width = 1.dp,
+                    color = if (selected) BrandTealDeep.copy(alpha = 0.25f) else OutlineSoft,
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = kind.label,
+                contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(iconTint),
+                modifier = Modifier.size(38.dp),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            text = kind.label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
             color = if (selected) BrandTealDeep else InkBrown,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun FactorItem(label: String, checked: Boolean, onToggle: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(18.dp)
+private fun FactorItem(
+    label: String,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val checkboxShape = RoundedCornerShape(6.dp)
+
     Row(
-        modifier
-            .heightIn(min = 56.dp)
+        modifier = modifier
+            .heightIn(min = 52.dp)
             .clip(shape)
-            .background(if (checked) BrandTealTint else SurfaceWhite)
-            .border(if (checked) 2.dp else 1.dp, if (checked) BrandTealDeep else OutlineSoft, shape)
+            .background(if (checked) BrandTealTint else SurfaceLow)
+            .border(
+                width = if (checked) 1.5.dp else 1.dp,
+                color = if (checked) BrandTealDeep else OutlineSoft,
+                shape = shape,
+            )
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(if (checked) BrandTealDeep else Color.Transparent)
-                .border(2.dp, if (checked) BrandTealDeep else InkBrownSoft, RoundedCornerShape(7.dp)),
+            modifier = Modifier
+                .size(22.dp)
+                .clip(checkboxShape)
+                .background(if (checked) BrandTealDeep else SurfaceWhite)
+                .border(
+                    width = 1.5.dp,
+                    color = if (checked) BrandTealDeep else OutlineSoft,
+                    shape = checkboxShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (checked) {
-                Icon(Icons.Outlined.Check, contentDescription = null, tint = SurfaceWhite, modifier = Modifier.size(16.dp))
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = SurfaceWhite,
+                    modifier = Modifier.size(14.dp),
+                )
             }
         }
         Text(
@@ -264,30 +440,114 @@ private fun SeverityCard(state: ReportFlowState, onChange: () -> Unit) {
     val severity = state.severity
     val palette = severityPalette(severity)
     val changed = state.severityOverride != null
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(palette.container)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+    val cardShape = RoundedCornerShape(18.dp)
+    val tagShape = RoundedCornerShape(6.dp)
+
+    Surface(
+        color = palette.container,
+        shape = cardShape,
+        border = BorderStroke(1.dp, palette.headline.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.Warning, contentDescription = null, tint = palette.headline, modifier = Modifier.size(24.dp))
-            Text(
-                if (changed) "Severity: ${severity.label}" else "Suggested severity: ${severity.label}",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = palette.headline,
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Tier 1 & 2: Left-aligned eyebrow above, Change button in line with severity title
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = if (changed) "CUSTOM SEVERITY" else "SUGGESTED SEVERITY",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                    color = palette.headline,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = palette.headline,
+                            modifier = Modifier.size(30.dp),
+                        )
+                        Text(
+                            text = severity.label,
+                            style = MaterialTheme.typography.headlineLarge.copy(lineHeight = 34.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.headline,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(tagShape)
+                                .background(palette.headline.copy(alpha = 0.14f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = if (changed) "Edited" else "Auto",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.headline,
+                            )
+                        }
+                    }
+                    LinkButton("Change", onChange)
+                }
+            }
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = palette.headline.copy(alpha = 0.15f),
             )
-            LinkButton("Change", onChange)
+
+            // Tier 3: Supporting explanation
+            Text(
+                text = if (changed) {
+                    "Changed from ${state.suggestion.severity.label}. Volunteers will see ${severity.label}."
+                } else {
+                    state.suggestion.summary
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = InkBrown,
+            )
         }
+    }
+}
+
+@Composable
+private fun SeverityBadge(severity: Severity) {
+    val badgeShape = RoundedCornerShape(6.dp)
+    val (badgeBg, badgeText) = when (severity) {
+        Severity.CRITICAL -> ErrorRed to SurfaceWhite
+        Severity.HIGH -> BrandOrange to SurfaceWhite
+        Severity.MEDIUM -> BrandSand to InkBrown
+        Severity.LOW -> BrandAmber to InkBrown
+    }
+
+    Box(
+        modifier = Modifier
+            .clip(badgeShape)
+            .background(badgeBg)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
         Text(
-            if (changed) "You changed this from ${state.suggestion.severity.label}. Volunteers will see ${severity.label}."
-            else state.suggestion.summary,
-            style = MaterialTheme.typography.bodyMedium,
-            color = InkBrown,
-            modifier = Modifier.padding(bottom = 8.dp),
+            text = severity.label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = badgeText,
         )
     }
 }

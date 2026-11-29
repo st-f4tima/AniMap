@@ -3,16 +3,14 @@ package com.example.animap.ui.tasks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,22 +21,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.animap.R
+import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.BrandAmber
 import com.example.animap.ui.theme.BrandOrange
+import com.example.animap.ui.theme.BrandSand
 import com.example.animap.ui.theme.BrandTealDeep
-import com.example.animap.ui.theme.BrandTealTint
+import com.example.animap.ui.theme.Cream
 import com.example.animap.ui.theme.ErrorRed
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
-import com.example.animap.ui.theme.SurfaceHigh
-import com.example.animap.ui.theme.SurfaceMid
+import com.example.animap.ui.theme.InkMuted
+import com.example.animap.ui.theme.Success
+import com.example.animap.ui.theme.SuccessContainer
 import com.example.animap.ui.theme.SurfaceWhite
 import com.google.firebase.Timestamp
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+private val NunitoTabFont = FontFamily(
+    Font(R.font.nunito_semi_bold, FontWeight.SemiBold),
+    Font(R.font.nunito_bold, FontWeight.Bold),
+)
 
 @Composable
 internal fun TasksTabBar(
@@ -51,8 +62,8 @@ internal fun TasksTabBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CircleShape)
-            .background(SurfaceMid)
+            .clip(RoundedCornerShape(18.dp))
+            .background(BrandSand.copy(alpha = 0.45f))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -63,44 +74,45 @@ internal fun TasksTabBar(
                 TaskTab.COMPLETED -> completedCount
                 TaskTab.MY_REPORTS -> myReportsCount
             }
+            val tabShape = RoundedCornerShape(14.dp)
 
-            Row(
+            Surface(
+                color = if (isSelected) SurfaceWhite else Color.Transparent,
+                shape = tabShape,
+                shadowElevation = if (isSelected) 2.dp else 0.dp,
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) SurfaceWhite else Color.Transparent)
+                    .clip(tabShape)
                     .clickable { onSelectTab(tab) }
-                    .padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = tab.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (isSelected) InkBrown else InkBrownSoft,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (count > 0) {
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) BrandTealDeep else SurfaceHigh
-                            )
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "$count",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelected) SurfaceWhite else InkBrown
-                        )
-                    }
+                Column(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "$count",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = when {
+                            isSelected -> BrandTealDeep
+                            count > 0 -> InkBrownSoft
+                            else -> InkMuted
+                        },
+                        maxLines = 1
+                    )
+                    Text(
+                        text = tab.label.uppercase(Locale.US),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = NunitoTabFont,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.6.sp,
+                        ),
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.ExtraBold,
+                        color = if (isSelected) InkBrown else InkBrownSoft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -136,7 +148,7 @@ internal fun TaskStatusBadge(
             Text(
                 text = text,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = contentColor,
             )
         }
@@ -147,9 +159,10 @@ internal fun severityColors(severityLabel: String): Pair<Color, Color> {
     return when (severityLabel) {
         "Critical" -> ErrorRed to SurfaceWhite
         "High" -> BrandOrange to SurfaceWhite
-        "Low" -> BrandAmber to InkBrown
-        "Missing" -> BrandTealTint to BrandTealDeep
-        else -> SurfaceHigh to InkBrown
+        "Medium" -> BrandAmber to InkBrown
+        "Low" -> BrandSand to InkBrown
+        "Missing" -> BrandTealDeep to SurfaceWhite
+        else -> BrandSand to InkBrown
     }
 }
 
@@ -163,4 +176,70 @@ internal fun formatRelativeTime(timestamp: Timestamp?): String {
     if (hours < 24) return "$hours h ago"
     val days = TimeUnit.MILLISECONDS.toDays(diffMillis)
     return "$days d ago"
+}
+
+@Preview(showBackground = true, name = "1. Tasks Tab Bar")
+@Composable
+private fun TasksTabBarPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            TasksTabBar(
+                selectedTab = TaskTab.ACTIVE,
+                activeCount = 2,
+                completedCount = 5,
+                myReportsCount = 1,
+                onSelectTab = {},
+            )
+            TasksTabBar(
+                selectedTab = TaskTab.MY_REPORTS,
+                activeCount = 0,
+                completedCount = 0,
+                myReportsCount = 0,
+                onSelectTab = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "2. Task Status Badges")
+@Composable
+private fun TaskStatusBadgesPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Critical", "High", "Medium", "Low").forEach { label ->
+                    val (bg, fg) = severityColors(label)
+                    TaskStatusBadge(
+                        text = label,
+                        containerColor = bg,
+                        contentColor = fg,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val (missingBg, missingFg) = severityColors("Missing")
+                TaskStatusBadge(
+                    text = "Missing",
+                    containerColor = missingBg,
+                    contentColor = missingFg,
+                )
+                TaskStatusBadge(
+                    text = "Fed",
+                    containerColor = SuccessContainer,
+                    contentColor = Success,
+                    leadingIcon = Icons.Rounded.CheckCircle,
+                )
+            }
+        }
+    }
 }

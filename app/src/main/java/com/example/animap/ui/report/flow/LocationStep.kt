@@ -20,12 +20,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -273,7 +273,7 @@ internal fun LocationStep(
             }
 
             AniMapIconButton(
-                icon = Icons.Outlined.MyLocation,
+                icon = Icons.Rounded.MyLocation,
                 contentDescription = "Use my location",
                 contentColor = BrandTealDeep,
                 size = 52.dp,
@@ -305,8 +305,8 @@ internal fun LocationStep(
                 value = state.addressNote,
                 onValueChange = onAddressChange,
                 singleLine = true,
-                leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = BrandTealDeep) },
-                trailingIcon = { Icon(Icons.Outlined.Edit, contentDescription = "Edit landmark", tint = InkBrownSoft) },
+                leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = BrandTealDeep) },
+                trailingIcon = { Icon(Icons.Rounded.Edit, contentDescription = "Edit landmark", tint = InkBrownSoft) },
                 placeholder = { Text("Add a landmark, like “near the bus stop”", color = InkBrownSoft.copy(alpha = 0.6f)) },
                 textStyle = TextStyle(fontWeight = FontWeight.Bold, color = InkBrown),
                 shape = RoundedCornerShape(16.dp),
@@ -321,7 +321,7 @@ internal fun LocationStep(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = InkBrownSoft, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = InkBrownSoft, modifier = Modifier.size(18.dp))
                 Text(
                     "The public map shows an approximate area. Only the volunteer who claims this report sees the exact pin.",
                     style = MaterialTheme.typography.bodySmall,
@@ -337,11 +337,11 @@ internal fun LocationStep(
 private fun GpsChip(gps: GpsStatus) {
     val (container, content, text) = when (gps) {
         GpsStatus.Searching -> Triple(BrandTealTint, BrandTealDeep, "Finding your location…")
-        is GpsStatus.Locked -> Triple(SuccessContainer, Success, "Exact spot found · within ${gps.meters} m")
+        is GpsStatus.Locked -> Triple(SuccessContainer, Success, "Exact spot found · Within ${gps.meters} meters")
         is GpsStatus.Approx -> Triple(
             BrandTealTint,
             BrandTealDeep,
-            if (gps.meters != null) "Close by (within ${gps.meters} m) · drag to adjust" else "Approximate spot · drag to adjust",
+            if (gps.meters != null) "Close by (within ${gps.meters} meters) · Drag to adjust" else "Approximate spot · Drag to adjust",
         )
         GpsStatus.Unavailable -> Triple(ErrorContainer, ErrorRed, "No location yet. Drag the map to the spot")
     }
@@ -355,8 +355,8 @@ private fun GpsChip(gps: GpsStatus) {
     ) {
         when (gps) {
             GpsStatus.Searching -> CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            is GpsStatus.Locked -> Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-            else -> Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            is GpsStatus.Locked -> Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            else -> Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
         }
         Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = content)
     }

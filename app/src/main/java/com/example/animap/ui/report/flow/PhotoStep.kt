@@ -32,13 +32,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.FlashAuto
-import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
-import androidx.compose.material.icons.outlined.FlipCameraAndroid
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.FlashAuto
+import androidx.compose.material.icons.rounded.FlashOff
+import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.FlipCameraAndroid
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -206,9 +206,9 @@ internal fun PhotoStep(
                 FocusBrackets(Modifier.fillMaxSize())
 
                 val (flashIcon, flashLabel) = when (flashMode) {
-                    ImageCapture.FLASH_MODE_ON -> Icons.Outlined.FlashOn to "Flash on"
-                    ImageCapture.FLASH_MODE_OFF -> Icons.Outlined.FlashOff to "Flash off"
-                    else -> Icons.Outlined.FlashAuto to "Flash auto"
+                    ImageCapture.FLASH_MODE_ON -> Icons.Rounded.FlashOn to "Flash on"
+                    ImageCapture.FLASH_MODE_OFF -> Icons.Rounded.FlashOff to "Flash off"
+                    else -> Icons.Rounded.FlashAuto to "Flash auto"
                 }
                 Row(
                     Modifier
@@ -240,7 +240,7 @@ internal fun PhotoStep(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AniMapIconButton(
-                        icon = Icons.Outlined.Image,
+                        icon = Icons.Rounded.Image,
                         contentDescription = "Choose from gallery",
                         modifier = Modifier.shadow(2.dp, CircleShape),
                         onClick = {
@@ -251,7 +251,7 @@ internal fun PhotoStep(
                     )
                     Shutter(busy = state.photoBusy, onClick = { capture() })
                     AniMapIconButton(
-                        icon = Icons.Outlined.FlipCameraAndroid,
+                        icon = Icons.Rounded.FlipCameraAndroid,
                         contentDescription = "Switch camera",
                         modifier = Modifier.shadow(2.dp, CircleShape),
                         onClick = { flipLens() },
@@ -266,7 +266,7 @@ internal fun PhotoStep(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     AniMapIconCircle(
-                        icon = Icons.Outlined.PhotoCamera,
+                        icon = Icons.Rounded.PhotoCamera,
                         containerColor = BrandTealTint,
                         contentColor = BrandTealDeep,
                         size = 56.dp,
@@ -309,7 +309,7 @@ internal fun PhotoStep(
                         shadowColor = OutlineSoft,
                         contentColor = InkBrown,
                         borderColor = OutlineSoft,
-                        leadingIcon = Icons.Outlined.Image,
+                        leadingIcon = Icons.Rounded.Image,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -357,7 +357,7 @@ internal fun PhotoStep(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
-                                Icons.Outlined.CheckCircle,
+                                Icons.Rounded.CheckCircle,
                                 contentDescription = null,
                                 tint = Success,
                                 modifier = Modifier.size(20.dp),

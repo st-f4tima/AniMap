@@ -1,6 +1,7 @@
 package com.example.animap.ui.detail
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.Icon
@@ -29,8 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.animap.ui.components.AniMapButton
+import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.BrandOrange
 import com.example.animap.ui.theme.BrandTeal
 import com.example.animap.ui.theme.BrandTealDeep
@@ -40,6 +43,7 @@ import com.example.animap.ui.theme.ErrorRed
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
 import com.example.animap.ui.theme.OutlineSoft
+import com.example.animap.ui.theme.SurfaceHigh
 import com.example.animap.ui.theme.SurfaceWhite
 
 @Composable
@@ -109,7 +113,7 @@ internal fun UpdateStatusCard(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.Edit,
+                        imageVector = Icons.Rounded.Edit,
                         contentDescription = null,
                         tint = InkBrownSoft,
                         modifier = Modifier.size(18.dp)
@@ -182,15 +186,16 @@ internal fun DetailBottomBar(
                             shadowColor = ErrorRed,
                             contentColor = ErrorRed,
                             borderColor = ErrorRed,
-                            leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                            modifier = Modifier.weight(0.40f)
+                            leadingIcon = Icons.AutoMirrored.Rounded.ArrowBack,
+                            modifier = Modifier.weight(1f)
                         )
 
                         AniMapButton(
-                            text = "Update status",
+                            text = "Update",
                             onClick = onUpdateStatus,
                             containerColor = BrandTeal,
-                            modifier = Modifier.weight(0.60f)
+                            leadingIcon = Icons.Rounded.CheckCircle,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -200,7 +205,7 @@ internal fun DetailBottomBar(
                         text = "Already claimed by $claimedByName",
                         onClick = {},
                         enabled = false,
-                        leadingIcon = Icons.Outlined.CheckCircle,
+                        leadingIcon = Icons.Rounded.CheckCircle,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -217,7 +222,7 @@ internal fun DetailBottomBar(
                         text = "Your report · awaiting volunteer",
                         onClick = {},
                         enabled = false,
-                        leadingIcon = Icons.Outlined.Schedule,
+                        leadingIcon = Icons.Rounded.Schedule,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -231,9 +236,9 @@ internal fun DetailBottomBar(
 
                 else -> {
                     AniMapButton(
-                        text = "Claim this task",
+                        text = "Claim Task!",
                         onClick = onClaimTask,
-                        containerColor = BrandOrange,
+                        containerColor = BrandTeal,
                         leadingIcon = Icons.Rounded.FavoriteBorder,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -246,6 +251,103 @@ internal fun DetailBottomBar(
                     )
                 }
             }
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "1. Update Status Card")
+@Composable
+private fun UpdateStatusCardPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            UpdateStatusCard(
+                reporterFirstName = "Maya",
+                selectedAction = ResolutionAction.FED,
+                onSelectAction = {},
+                note = "",
+                onNoteChange = {},
+            )
+            UpdateStatusCard(
+                reporterFirstName = "Maya",
+                selectedAction = ResolutionAction.entries.last(),
+                onSelectAction = {},
+                note = "Left fresh water and kibble by the shaded bench.",
+                onNoteChange = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "2. Detail Bottom Bars")
+@Composable
+private fun DetailBottomBarPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(SurfaceHigh)
+                .padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            DetailBottomBar(
+                isCompleted = false,
+                completedStatusLabel = "",
+                isOwnReport = false,
+                isClaimedByYou = false,
+                isClaimedByOther = false,
+                claimedByName = "",
+                onClaimTask = {},
+                onReleaseTask = {},
+                onUpdateStatus = {},
+            )
+            DetailBottomBar(
+                isCompleted = false,
+                completedStatusLabel = "",
+                isOwnReport = false,
+                isClaimedByYou = true,
+                isClaimedByOther = false,
+                claimedByName = "",
+                onClaimTask = {},
+                onReleaseTask = {},
+                onUpdateStatus = {},
+            )
+            DetailBottomBar(
+                isCompleted = false,
+                completedStatusLabel = "",
+                isOwnReport = false,
+                isClaimedByYou = false,
+                isClaimedByOther = true,
+                claimedByName = "Carlos",
+                onClaimTask = {},
+                onReleaseTask = {},
+                onUpdateStatus = {},
+            )
+            DetailBottomBar(
+                isCompleted = false,
+                completedStatusLabel = "",
+                isOwnReport = true,
+                isClaimedByYou = false,
+                isClaimedByOther = false,
+                claimedByName = "",
+                onClaimTask = {},
+                onReleaseTask = {},
+                onUpdateStatus = {},
+            )
+            DetailBottomBar(
+                isCompleted = true,
+                completedStatusLabel = "Fed",
+                isOwnReport = false,
+                isClaimedByYou = true,
+                isClaimedByOther = false,
+                claimedByName = "",
+                onClaimTask = {},
+                onReleaseTask = {},
+                onUpdateStatus = {},
+            )
         }
     }
 }

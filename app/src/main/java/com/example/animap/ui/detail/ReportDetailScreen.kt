@@ -21,9 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.animap.data.model.Report
 import com.example.animap.data.repository.ReportHistoryEntry
+import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.Cream
 import com.example.animap.ui.theme.ErrorContainer
 import com.example.animap.ui.theme.ErrorRed
@@ -231,5 +233,82 @@ fun ReportDetailScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
+    }
+}
+
+private fun previewDetailReport(
+    status: String = "NEEDS_HELP",
+    reporterId: String = "user_other",
+    claimedById: String? = null,
+): Report = Report(
+    id = "rep_detail_1",
+    animal = "DOG",
+    condition = "INJURED",
+    severity = "CRITICAL",
+    status = status,
+    lat = 14.0682,
+    lng = 121.3256,
+    reporterId = reporterId,
+    claimedById = claimedById,
+    reporterFirstName = "Maya",
+    shareFirstName = true,
+    distanceKm = 0.6,
+)
+
+@Preview(showBackground = true, name = "1. Unclaimed Report")
+@Composable
+private fun ReportDetailUnclaimedPreview() {
+    AniMapTheme {
+        ReportDetailScreen(
+            report = previewDetailReport(),
+            currentUserId = "user_me",
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "2. Claimed by You")
+@Composable
+private fun ReportDetailClaimedByYouPreview() {
+    AniMapTheme {
+        ReportDetailScreen(
+            report = previewDetailReport(
+                status = "IN_PROGRESS",
+                claimedById = "user_me",
+            ),
+            currentUserId = "user_me",
+            exactAddress = "Rizal Avenue, near San Pablo City Plaza",
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "3. Claimed by Other (Own)")
+@Composable
+private fun ReportDetailClaimedByOtherPreview() {
+    AniMapTheme {
+        ReportDetailScreen(
+            report = previewDetailReport(
+                status = "IN_PROGRESS",
+                reporterId = "user_me",
+                claimedById = "user_volunteer",
+            ),
+            currentUserId = "user_me",
+            claimedByName = "Carlos Mendoza",
+            exactAddress = "Rizal Avenue, near San Pablo City Plaza",
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "4. Completed Rescue")
+@Composable
+private fun ReportDetailCompletedPreview() {
+    AniMapTheme {
+        ReportDetailScreen(
+            report = previewDetailReport(
+                status = "FED",
+                claimedById = "user_me",
+            ),
+            currentUserId = "user_me",
+            exactAddress = "Rizal Avenue, near San Pablo City Plaza",
+        )
     }
 }

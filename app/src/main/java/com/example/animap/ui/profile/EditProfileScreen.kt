@@ -15,8 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -112,7 +112,7 @@ fun EditProfileScreen(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            ProfileSectionCard(title = "Badge preview") {
+            ProfileSectionCard(title = "Badge Preview") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -142,7 +142,7 @@ fun EditProfileScreen(
                 }
             }
 
-            ProfileSectionCard(title = "Personal details") {
+            ProfileSectionCard(title = "Personal Details") {
                 OutlinedTextField(
                     value = fullName,
                     onValueChange = { fullName = it },
@@ -150,7 +150,7 @@ fun EditProfileScreen(
                     label = { Text("Display name") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.Person,
+                            imageVector = Icons.Rounded.Person,
                             contentDescription = null,
                             tint = InkBrownSoft
                         )
@@ -180,7 +180,7 @@ fun EditProfileScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AniMapIconCircle(
-                        icon = Icons.Outlined.Email,
+                        icon = Icons.Rounded.Email,
                         containerColor = BrandTealTint,
                         contentColor = BrandTealDeep,
                         size = 38.dp,
@@ -188,7 +188,7 @@ fun EditProfileScreen(
                     )
                     Column {
                         Text(
-                            text = "Account email",
+                            text = "Email",
                             style = MaterialTheme.typography.labelSmall,
                             color = InkBrownSoft
                         )

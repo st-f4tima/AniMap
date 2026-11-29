@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -37,9 +37,6 @@ import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.OutlineSoft
 import com.example.animap.ui.theme.SurfaceWhite
 
-/**
- * Rounded-square icon container (e.g., feature cards, tips, profile settings rows).
- */
 @Composable
 fun AniMapIconTile(
     icon: ImageVector,
@@ -159,15 +156,15 @@ private fun AniMapIconComponentsPreview() {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AniMapIconTile(icon = Icons.Outlined.LocationOn, containerColor = BrandTeal)
+            AniMapIconTile(icon = Icons.Rounded.LocationOn, containerColor = BrandTeal)
             AniMapIconCircle(icon = Icons.Rounded.FavoriteBorder)
             AniMapIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "Back",
                 onClick = {},
             )
             AniMapIconButton(
-                icon = Icons.Outlined.Notifications,
+                icon = Icons.Rounded.Notifications,
                 contentDescription = "Notifications",
                 shape = RoundedCornerShape(14.dp),
                 showBadgeDot = true,

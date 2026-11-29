@@ -21,11 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
@@ -97,13 +97,13 @@ fun AniMapBottomBar(
                 ) {
                     NavItem(
                         label = "Home",
-                        icon = Icons.Outlined.Home,
+                        icon = Icons.Rounded.Home,
                         selected = selected == "Home",
                         onClick = { onNavigate("Home") },
                     )
                     NavItem(
                         label = "Map",
-                        icon = Icons.Outlined.Map,
+                        icon = Icons.Rounded.Map,
                         selected = selected == "Map",
                         onClick = { onNavigate("Map") },
                     )
@@ -139,14 +139,14 @@ fun AniMapBottomBar(
 
                     NavItem(
                         label = "Tasks",
-                        icon = Icons.Outlined.Checklist,
+                        icon = Icons.Rounded.Checklist,
                         selected = selected == "My Tasks",
                         badge = tasksBadge,
                         onClick = { onNavigate("My Tasks") },
                     )
                     NavItem(
                         label = "Profile",
-                        icon = Icons.Outlined.Person,
+                        icon = Icons.Rounded.Person,
                         selected = selected == "Profile",
                         onClick = { onNavigate("Profile") },
                     )
@@ -194,7 +194,7 @@ private fun FloatingReportButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Filled.Add,
+            imageVector = Icons.Rounded.Add,
             contentDescription = "Report an animal",
             tint = InkBrown,
             modifier = Modifier.size(30.dp),

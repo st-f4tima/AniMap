@@ -21,9 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -112,8 +112,8 @@ internal fun ReportSavedContent(
     val (title, body) = when (phase) {
         Phase.QUEUED -> "Saved. Will sync." to "You're offline, so your report is safe on this phone. We'll send it the moment you're connected. You can close the app."
         Phase.SENDING -> "Sending…" to "Hang tight. We're sending your report to nearby volunteers."
-        Phase.SENT -> "Report sent!" to "Nearby volunteers can see it now. Follow updates in My Tasks."
-        Phase.FAILED -> "Saved. Couldn't send yet." to "Your report is safe on this phone. We'll keep trying, or you can retry now."
+        Phase.SENT -> "Report sent!" to "Nearby volunteers can see it now.\nFollow updates in My Tasks."
+        Phase.FAILED -> "Saved. Couldn't send yet." to "Your report is safe on this phone.\nWe'll keep trying, or you can retry now."
     }
     val injured = report.condition == Condition.INJURED
 
@@ -153,9 +153,9 @@ internal fun ReportSavedContent(
                 else -> BrandAmber
             }
             val badgeIcon = when (phase) {
-                Phase.SENT -> Icons.Outlined.Check
-                Phase.FAILED -> Icons.Outlined.Warning
-                else -> Icons.Outlined.Sync
+                Phase.SENT -> Icons.Rounded.Check
+                Phase.FAILED -> Icons.Rounded.Warning
+                else -> Icons.Rounded.Sync
             }
             Box(
                 Modifier
@@ -245,12 +245,12 @@ internal fun ReportSavedContent(
             Phase.FAILED -> {
                 Spacer(Modifier.height(12.dp))
                 AniMapButton(
-                    text = "Retry now",
+                    text = "Retry",
                     onClick = onRetry,
                     containerColor = BrandTealTint,
                     shadowColor = BrandTealDark,
                     contentColor = BrandTealDeep,
-                    leadingIcon = Icons.Outlined.Sync,
+                    leadingIcon = Icons.Rounded.Sync,
                     enabled = online,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -258,12 +258,12 @@ internal fun ReportSavedContent(
             else -> {
                 Spacer(Modifier.height(12.dp))
                 AniMapButton(
-                    text = if (online) "Sync now" else "Sync now (offline)",
+                    text = if (online) "Sync" else "Sync (Offline)",
                     onClick = onSyncNow,
                     containerColor = BrandTealTint,
                     shadowColor = BrandTealDark,
                     contentColor = BrandTealDeep,
-                    leadingIcon = Icons.Outlined.Sync,
+                    leadingIcon = Icons.Rounded.Sync,
                     enabled = online,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -278,10 +278,10 @@ internal fun ReportSavedContent(
 @Composable
 private fun StatusPill(phase: Phase) {
     val (label, color) = when (phase) {
-        Phase.QUEUED -> "Pending" to BrandTealDeep
-        Phase.SENDING -> "Sending" to BrandTealDeep
-        Phase.SENT -> "Sent" to Success
-        Phase.FAILED -> "Retry needed" to ErrorRed
+        Phase.QUEUED -> "PENDING" to BrandTealDeep
+        Phase.SENDING -> "SENDING" to BrandTealDeep
+        Phase.SENT -> "SENT" to Success
+        Phase.FAILED -> "RETRY" to ErrorRed
     }
     Box(
         Modifier
@@ -297,8 +297,8 @@ private fun metaLine(r: PendingReport, phase: Phase): String {
     val minutes = (System.currentTimeMillis() - r.createdAt) / 60_000
     val ago = when {
         minutes < 1 -> "just now"
-        minutes < 60 -> "$minutes min ago"
-        else -> "${minutes / 60} h ago"
+        minutes < 60 -> "$minutes mins ago"
+        else -> "${minutes / 60} hrs ago"
     }
     val verb = when (phase) {
         Phase.SENT -> "Sent"
@@ -309,16 +309,21 @@ private fun metaLine(r: PendingReport, phase: Phase): String {
     return "$verb $ago$size"
 }
 
-private fun previewPendingReport(state: SyncState) = PendingReport(
+private fun previewPendingReport(
+    state: SyncState,
+    animal: AnimalKind = AnimalKind.DOG,
+    severity: Severity = Severity.HIGH,
+    lastError: String? = null,
+) = PendingReport(
     id = "a1b2c3d4-preview",
     createdAt = System.currentTimeMillis() - 120_000L,
     reporterUid = "user_preview",
     reporterFirstName = "Maya",
-    animal = AnimalKind.DOG,
+    animal = animal,
     condition = Condition.INJURED,
     factors = emptySet(),
-    severity = Severity.HIGH,
-    suggestedSeverity = Severity.HIGH,
+    severity = severity,
+    suggestedSeverity = severity,
     description = "Limping near the plaza",
     lat = 14.0682,
     lng = 121.3256,
@@ -329,9 +334,9 @@ private fun previewPendingReport(state: SyncState) = PendingReport(
     photoBytes = 215_040L,
     photoUrl = null,
     state = state,
-    attempts = 0,
-    lastError = null,
-    syncedAt = System.currentTimeMillis(),
+    attempts = if (state == SyncState.FAILED) 2 else 0,
+    lastError = lastError,
+    syncedAt = if (state == SyncState.SYNCED) System.currentTimeMillis() else null,
 )
 
 @Preview(showBackground = true, name = "1. Report Sent")
@@ -339,7 +344,11 @@ private fun previewPendingReport(state: SyncState) = PendingReport(
 private fun ReportSavedSentPreview() {
     AniMapTheme {
         ReportSavedContent(
-            report = previewPendingReport(SyncState.SYNCED),
+            report = previewPendingReport(
+                state = SyncState.SYNCED,
+                animal = AnimalKind.DOG,
+                severity = Severity.HIGH,
+            ),
             photo = null,
             online = true,
             onViewTasks = {},
@@ -355,7 +364,73 @@ private fun ReportSavedSentPreview() {
 private fun ReportSavedQueuedPreview() {
     AniMapTheme {
         ReportSavedContent(
-            report = previewPendingReport(SyncState.PENDING),
+            report = previewPendingReport(
+                state = SyncState.PENDING,
+                animal = AnimalKind.CAT,
+                severity = Severity.CRITICAL,
+            ),
+            photo = null,
+            online = false,
+            onViewTasks = {},
+            onRetry = {},
+            onSyncNow = {},
+            onReportAnother = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "3. Sending Online")
+@Composable
+private fun ReportSavedSendingPreview() {
+    AniMapTheme {
+        ReportSavedContent(
+            report = previewPendingReport(
+                state = SyncState.PENDING,
+                animal = AnimalKind.DOG,
+                severity = Severity.MEDIUM,
+            ),
+            photo = null,
+            online = true,
+            onViewTasks = {},
+            onRetry = {},
+            onSyncNow = {},
+            onReportAnother = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "4. Failed (Online)")
+@Composable
+private fun ReportSavedFailedOnlinePreview() {
+    AniMapTheme {
+        ReportSavedContent(
+            report = previewPendingReport(
+                state = SyncState.FAILED,
+                animal = AnimalKind.CAT,
+                severity = Severity.CRITICAL,
+                lastError = "Upload timed out. Check connection and retry.",
+            ),
+            photo = null,
+            online = true,
+            onViewTasks = {},
+            onRetry = {},
+            onSyncNow = {},
+            onReportAnother = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "5. Failed (Offline)")
+@Composable
+private fun ReportSavedFailedOfflinePreview() {
+    AniMapTheme {
+        ReportSavedContent(
+            report = previewPendingReport(
+                state = SyncState.FAILED,
+                animal = AnimalKind.DOG,
+                severity = Severity.LOW,
+                lastError = "No internet connection.",
+            ),
             photo = null,
             online = false,
             onViewTasks = {},

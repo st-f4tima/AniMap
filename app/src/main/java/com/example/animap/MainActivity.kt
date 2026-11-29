@@ -663,13 +663,15 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .windowInsetsTopHeight(WindowInsets.statusBars)
-                            .background(Cream.copy(alpha = 0.88f))
-                    )
+                    if (screen != "profile") {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .windowInsetsTopHeight(WindowInsets.statusBars)
+                                .background(Cream.copy(alpha = 0.88f))
+                        )
+                    }
                 }
             }
         }

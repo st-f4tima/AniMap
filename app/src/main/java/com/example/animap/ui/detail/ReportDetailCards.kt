@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NearMe
@@ -42,8 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.animap.ui.components.AniMapButton
+import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.BrandTeal
 import com.example.animap.ui.theme.BrandTealDark
 import com.example.animap.ui.theme.BrandTealDeep
@@ -156,8 +158,8 @@ internal fun ConditionDetailsCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Condition",
-                style = MaterialTheme.typography.titleSmall,
+                text = "CONDITION",
+                style = MaterialTheme.typography.titleLarge,
                 color = InkBrown
             )
 
@@ -167,14 +169,14 @@ internal fun ConditionDetailsCard(
             ) {
                 val animalLabel = animal.toTitleCase()
                 Surface(
-                    color = BrandTealTint,
+                    color = InkBrown,
                     shape = badgeShape
                 ) {
                     Text(
                         text = animalLabel,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = BrandTealDeep,
+                        color = Cream,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -238,7 +240,7 @@ internal fun LocationPreviewCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.LockOpen,
+                            imageVector = Icons.Rounded.LockOpen,
                             contentDescription = null,
                             tint = Success,
                             modifier = Modifier.size(16.dp)
@@ -354,7 +356,7 @@ internal fun LocationPreviewCard(
                         leadingIcon = Icons.Rounded.NearMe,
                         height = 40.dp,
                         lipDepth = 3.dp,
-                        modifier = Modifier.width(128.dp)
+                        modifier = Modifier.width(148.dp)
                     )
                 }
             } else {
@@ -363,7 +365,7 @@ internal fun LocationPreviewCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Lock,
+                        imageVector = Icons.Rounded.Lock,
                         contentDescription = null,
                         tint = InkBrownSoft,
                         modifier = Modifier
@@ -386,7 +388,7 @@ internal fun LocationPreviewCard(
 internal fun ProgressTimelineSection(steps: List<TimelineStep>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            text = "Progress",
+            text = "PROGRESS",
             style = MaterialTheme.typography.titleLarge,
             color = InkBrown
         )
@@ -471,6 +473,103 @@ internal fun ProgressTimelineSection(steps: List<TimelineStep>) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "1. Volunteer Banner & Condition")
+@Composable
+private fun VolunteerAndConditionPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            VolunteerAssignedBanner(
+                volunteerName = "Carlos Mendoza",
+                isCompleted = false,
+                statusLabel = "In progress"
+            )
+            VolunteerAssignedBanner(
+                volunteerName = "Carlos Mendoza",
+                isCompleted = true,
+                statusLabel = "Fed"
+            )
+            ConditionDetailsCard(
+                animal = "DOG",
+                condition = "INJURED",
+                observations = listOf("Bleeding", "Unable to move"),
+                description = "Found near the market gate limping on front right paw."
+            )
+            ConditionDetailsCard(
+                animal = "CAT",
+                condition = "HUNGRY",
+                observations = listOf("Shy"),
+                description = ""
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "2. Location Preview Cards")
+@Composable
+private fun LocationPreviewCardsPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LocationPreviewCard(
+                isUnlocked = false,
+                address = "",
+                footerCaption = "Approximate area only. The exact location unlocks when you claim this task.",
+                onNavigate = {}
+            )
+            LocationPreviewCard(
+                isUnlocked = true,
+                address = "Rizal Avenue, near San Pablo City Plaza",
+                footerCaption = "",
+                onNavigate = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "3. Progress Timeline")
+@Composable
+private fun ProgressTimelinePreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(16.dp)
+        ) {
+            ProgressTimelineSection(
+                steps = listOf(
+                    TimelineStep(
+                        title = "Reported by Maya",
+                        subtitle = "25 min ago",
+                        isCompleted = true,
+                        isCurrent = false
+                    ),
+                    TimelineStep(
+                        title = "Claimed by You",
+                        subtitle = "10 min ago · en route",
+                        isCompleted = false,
+                        isCurrent = true
+                    ),
+                    TimelineStep(
+                        title = "Outcome Logged",
+                        subtitle = "Pending rescue update",
+                        isCompleted = false,
+                        isCurrent = false
+                    )
+                )
+            )
         }
     }
 }

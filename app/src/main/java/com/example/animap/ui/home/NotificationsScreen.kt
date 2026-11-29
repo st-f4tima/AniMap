@@ -12,22 +12,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,15 +47,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.animap.R
 import com.example.animap.ui.components.AniMapButton
-import com.example.animap.ui.components.AniMapIconButton
 import com.example.animap.ui.components.AniMapIconCircle
 import com.example.animap.ui.theme.AniMapTheme
+import com.example.animap.ui.theme.BrandSand
 import com.example.animap.ui.theme.BrandTeal
 import com.example.animap.ui.theme.BrandTealDark
 import com.example.animap.ui.theme.BrandTealDeep
@@ -60,14 +69,15 @@ import com.example.animap.ui.theme.Cream
 import com.example.animap.ui.theme.ErrorRed
 import com.example.animap.ui.theme.ErrorRedTint
 import com.example.animap.ui.theme.InkBrown
+import com.example.animap.ui.theme.InkBrownSoft
 import com.example.animap.ui.theme.InkMuted
 import com.example.animap.ui.theme.OutlineSoft
 import com.example.animap.ui.theme.SuccessGreen
 import com.example.animap.ui.theme.SuccessGreenTint
-import com.example.animap.ui.theme.SurfaceLow
 import com.example.animap.ui.theme.SurfaceWhite
 import com.example.animap.ui.theme.Warning
 import com.example.animap.ui.theme.WarningContainer
+import java.util.Locale
 
 enum class NotificationCategory {
     CLAIM_UPDATE,
@@ -77,9 +87,9 @@ enum class NotificationCategory {
 }
 
 enum class NotificationFilter(val label: String) {
-    ALL("All"),
-    UNREAD("Unread"),
-    MY_REPORTS("My reports")
+    ALL("ALL"),
+    UNREAD("UNREAD"),
+    MY_REPORTS("MY REPORTS")
 }
 
 data class AppNotification(
@@ -91,6 +101,17 @@ data class AppNotification(
     val reportId: String? = null,
     val isUnread: Boolean = true,
     val isOwnReportUpdate: Boolean = false
+)
+
+private data class NotificationVisuals(
+    val containerColor: Color,
+    val contentColor: Color,
+    val icon: ImageVector
+)
+
+private val NunitoLabelFont = FontFamily(
+    Font(R.font.nunito_semi_bold, FontWeight.SemiBold),
+    Font(R.font.nunito_bold, FontWeight.Bold),
 )
 
 @Composable
@@ -107,6 +128,10 @@ fun NotificationsScreen(
         notifications.count { it.isUnread }
     }
 
+    val myReportsCount = remember(notifications) {
+        notifications.count { it.isOwnReportUpdate }
+    }
+
     val filteredNotifications = remember(notifications, selectedFilter) {
         when (selectedFilter) {
             NotificationFilter.ALL -> notifications
@@ -118,70 +143,23 @@ fun NotificationsScreen(
     Scaffold(
         containerColor = Cream,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AniMapIconButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        onClick = onBack,
-                    )
-
-                    Column {
-                        Text(
-                            text = "Notifications",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = InkBrown
-                        )
-                        Text(
-                            text = if (unreadCount == 0) {
-                                "All caught up"
-                            } else {
-                                "$unreadCount unread"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = InkMuted
-                        )
-                    }
-                }
-
-                if (unreadCount > 0) {
-                    Surface(
-                        onClick = onMarkAllRead,
-                        shape = CircleShape,
-                        color = BrandTealTint
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DoneAll,
-                                contentDescription = null,
-                                tint = BrandTealDeep,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Mark all read",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = BrandTealDeep
-                            )
-                        }
-                    }
-                }
+            NotificationsTopBar(onBack = onBack)
+        },
+        floatingActionButtonPosition = FabPosition.Center,
+        floatingActionButton = {
+            if (unreadCount > 0) {
+                AniMapButton(
+                    text = "Mark All Read",
+                    onClick = onMarkAllRead,
+                    containerColor = BrandTeal,
+                    leadingIcon = Icons.Rounded.DoneAll,
+                    height = 44.dp,
+                    lipDepth = 3.dp,
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .widthIn(min = 176.dp, max = 220.dp)
+                )
             }
         }
     ) { innerPadding ->
@@ -193,42 +171,23 @@ fun NotificationsScreen(
                 start = 20.dp,
                 end = 20.dp,
                 top = 4.dp,
-                bottom = 28.dp
+                bottom = if (unreadCount > 0) 88.dp else 28.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    NotificationFilter.entries.forEach { filter ->
-                        val isSelected = filter == selectedFilter
-                        Surface(
-                            onClick = { selectedFilter = filter },
-                            shape = CircleShape,
-                            color = if (isSelected) BrandTealDeep else SurfaceWhite,
-                            border = if (isSelected) null else BorderStroke(1.dp, OutlineSoft)
-                        ) {
-                            Text(
-                                text = if (filter == NotificationFilter.UNREAD && unreadCount > 0) {
-                                    "${filter.label} ($unreadCount)"
-                                } else {
-                                    filter.label
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (isSelected) SurfaceWhite else InkBrown,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
+                NotificationsTabBar(
+                    selectedFilter = selectedFilter,
+                    allCount = notifications.size,
+                    unreadCount = unreadCount,
+                    myReportsCount = myReportsCount,
+                    onSelectFilter = { selectedFilter = it }
+                )
             }
 
             if (filteredNotifications.isEmpty()) {
                 item {
-                    EmptyNotificationsCard(
+                    EmptyNotificationsState(
                         filter = selectedFilter,
                         onExploreNearby = onExploreNearby
                     )
@@ -249,18 +208,131 @@ fun NotificationsScreen(
 }
 
 @Composable
+private fun NotificationsTopBar(
+    onBack: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            onClick = onBack,
+            shape = RoundedCornerShape(12.dp),
+            color = SurfaceWhite,
+            border = BorderStroke(1.dp, OutlineSoft),
+            modifier = Modifier.size(40.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = InkBrown,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        Text(
+            text = "Notifications",
+            style = MaterialTheme.typography.headlineLarge,
+            color = InkBrown
+        )
+    }
+}
+
+@Composable
+private fun NotificationsTabBar(
+    selectedFilter: NotificationFilter,
+    allCount: Int,
+    unreadCount: Int,
+    myReportsCount: Int,
+    onSelectFilter: (NotificationFilter) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(BrandSand.copy(alpha = 0.45f))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        NotificationFilter.entries.forEach { filter ->
+            val isSelected = filter == selectedFilter
+            val count = when (filter) {
+                NotificationFilter.ALL -> allCount
+                NotificationFilter.UNREAD -> unreadCount
+                NotificationFilter.MY_REPORTS -> myReportsCount
+            }
+            val tabShape = RoundedCornerShape(14.dp)
+
+            Surface(
+                color = if (isSelected) SurfaceWhite else Color.Transparent,
+                shape = tabShape,
+                shadowElevation = if (isSelected) 2.dp else 0.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(tabShape)
+                    .clickable { onSelectFilter(filter) }
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "$count",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = when {
+                            isSelected -> BrandTealDeep
+                            count > 0 -> InkBrownSoft
+                            else -> InkMuted
+                        },
+                        maxLines = 1
+                    )
+                    Text(
+                        text = filter.label.uppercase(Locale.US),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = NunitoLabelFont,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.6.sp,
+                        ),
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (isSelected) InkBrown else InkBrownSoft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun NotificationItemCard(
     notification: AppNotification,
     onClick: () -> Unit
 ) {
-    val (iconBg, iconTint, iconVector) = notificationVisuals(notification.category)
+    val visuals = notification.category.visuals()
+    val formattedTime = remember(notification.timeLabel) {
+        val trimmed = notification.timeLabel.trim()
+        when {
+            trimmed.equals("just now", ignoreCase = true) -> trimmed
+            trimmed.endsWith("ago", ignoreCase = true) -> trimmed
+            else -> "$trimmed ago"
+        }
+    }
 
     Surface(
-        color = if (notification.isUnread) SurfaceLow else SurfaceWhite,
+        color = SurfaceWhite,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(
             width = if (notification.isUnread) 1.5.dp else 1.dp,
-            color = if (notification.isUnread) BrandTealDark.copy(alpha = 0.65f) else OutlineSoft
+            color = if (notification.isUnread) BrandTealDark.copy(alpha = 0.7f) else OutlineSoft
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -268,13 +340,13 @@ private fun NotificationItemCard(
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             AniMapIconCircle(
-                icon = iconVector,
-                containerColor = iconBg,
-                contentColor = iconTint,
+                icon = visuals.icon,
+                containerColor = visuals.containerColor,
+                contentColor = visuals.contentColor,
                 size = 44.dp,
                 iconSize = 22.dp,
             )
@@ -285,174 +357,178 @@ private fun NotificationItemCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    if (notification.isUnread) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(BrandTealDeep)
+                        )
+                    }
+
                     Text(
                         text = notification.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (notification.isUnread) FontWeight.Bold else FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium,
                         color = InkBrown,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f, fill = false)
                     )
 
-                    if (notification.isUnread) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(BrandTealDark)
-                        )
-                    }
+                    Text(
+                        text = "· $formattedTime",
+                        style = MaterialTheme.typography.labelMedium
+                        ,
+                        color = InkMuted,
+                        maxLines = 1
+                    )
                 }
 
                 Text(
                     text = notification.body,
                     style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = InkMuted,
-                    maxLines = 3,
+                    color = InkBrownSoft,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 2.dp)
-                ) {
-                    Text(
-                        text = notification.timeLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = InkMuted
-                    )
-
-                    if (notification.reportId != null) {
-                        Text(
-                            text = "· Tap to view report",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = BrandTealDeep
-                        )
-                    }
-                }
+            if (notification.reportId != null) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "View report",
+                    tint = InkMuted,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun EmptyNotificationsCard(
+private fun EmptyNotificationsState(
     filter: NotificationFilter,
-    onExploreNearby: () -> Unit
+    onExploreNearby: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = SurfaceWhite,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, OutlineSoft),
-        modifier = Modifier
+    val adaptiveMinHeight = (LocalConfiguration.current.screenHeightDp * 0.56f).dp
+
+    Column(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .heightIn(min = adaptiveMinHeight)
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 36.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            AniMapIconCircle(
-                icon = Icons.Outlined.NotificationsNone,
-                containerColor = BrandTealTint,
-                contentColor = BrandTealDeep,
-                size = 56.dp,
-                iconSize = 28.dp,
-            )
-
-            Text(
-                text = when (filter) {
-                    NotificationFilter.ALL -> "No notifications yet"
-                    NotificationFilter.UNREAD -> "No unread notifications"
-                    NotificationFilter.MY_REPORTS -> "No updates on your reports yet"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = InkBrown,
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = "When a volunteer claims your report, logs a rescue outcome, or a critical alert appears nearby, you'll see it here.",
-                style = MaterialTheme.typography.bodySmall,
-                color = InkMuted,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            AniMapButton(
-                text = "Back to nearby reports",
-                onClick = onExploreNearby,
-                containerColor = BrandTeal,
-                height = 46.dp,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-private fun notificationVisuals(category: NotificationCategory): Triple<Color, Color, ImageVector> {
-    return when (category) {
-        NotificationCategory.CLAIM_UPDATE -> Triple(
-            BrandTealTint,
-            BrandTealDeep,
-            Icons.Rounded.FavoriteBorder
+        AniMapIconCircle(
+            icon = Icons.Rounded.NotificationsNone,
+            containerColor = BrandTealTint,
+            contentColor = BrandTealDeep,
+            size = 56.dp,
+            iconSize = 28.dp,
         )
-        NotificationCategory.CRITICAL_NEARBY -> Triple(
-            ErrorRedTint,
-            ErrorRed,
-            Icons.Rounded.WarningAmber
+
+        Text(
+            text = when (filter) {
+                NotificationFilter.ALL -> "You're all caught up!"
+                NotificationFilter.UNREAD -> "No unread notifications"
+                NotificationFilter.MY_REPORTS -> "No updates on your reports yet"
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = InkBrown,
+            textAlign = TextAlign.Center
         )
-        NotificationCategory.RESOLVED_OUTCOME -> Triple(
-            SuccessGreenTint,
-            SuccessGreen,
-            Icons.Rounded.CheckCircle
+
+        Text(
+            text = "When a volunteer claims your report, logs a rescue outcome, or a critical alert appears nearby, you'll see it here.",
+            style = MaterialTheme.typography.bodySmall,
+            color = InkBrownSoft,
+            textAlign = TextAlign.Center
         )
-        NotificationCategory.SYNC_REMINDER -> Triple(
-            WarningContainer,
-            Warning,
-            Icons.Outlined.CloudUpload
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        AniMapButton(
+            text = "Browse Nearby Reports",
+            onClick = onExploreNearby,
+            containerColor = BrandTeal,
+            height = 46.dp,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
 
-@Preview(showBackground = true)
+private fun NotificationCategory.visuals(): NotificationVisuals = when (this) {
+    NotificationCategory.CLAIM_UPDATE -> NotificationVisuals(
+        containerColor = BrandTealTint,
+        contentColor = BrandTealDeep,
+        icon = Icons.Rounded.FavoriteBorder
+    )
+    NotificationCategory.CRITICAL_NEARBY -> NotificationVisuals(
+        containerColor = ErrorRedTint,
+        contentColor = ErrorRed,
+        icon = Icons.Rounded.WarningAmber
+    )
+    NotificationCategory.RESOLVED_OUTCOME -> NotificationVisuals(
+        containerColor = SuccessGreenTint,
+        contentColor = SuccessGreen,
+        icon = Icons.Rounded.CheckCircle
+    )
+    NotificationCategory.SYNC_REMINDER -> NotificationVisuals(
+        containerColor = WarningContainer,
+        contentColor = Warning,
+        icon = Icons.Rounded.CloudUpload
+    )
+}
+
+private fun previewNotificationsList(): List<AppNotification> = listOf(
+    AppNotification(
+        id = "1",
+        title = "Volunteer claimed your report",
+        body = "Maya is en route to help the injured tabby near San Pablo Plaza.",
+        timeLabel = "5m ago",
+        category = NotificationCategory.CLAIM_UPDATE,
+        reportId = "rep_1",
+        isUnread = true,
+        isOwnReportUpdate = true
+    ),
+    AppNotification(
+        id = "2",
+        title = "Critical report 0.6 km away",
+        body = "Limping puppy spotted near the wet market entrance.",
+        timeLabel = "22m ago",
+        category = NotificationCategory.CRITICAL_NEARBY,
+        reportId = "rep_2",
+        isUnread = true
+    ),
+    AppNotification(
+        id = "3",
+        title = "Rescue outcome logged",
+        body = "Stray cat near Maharlika Highway was marked as Fed.",
+        timeLabel = "3h ago",
+        category = NotificationCategory.RESOLVED_OUTCOME,
+        reportId = "rep_3",
+        isUnread = false,
+        isOwnReportUpdate = true
+    )
+)
+
+@Preview(showBackground = true, name = "1. Populated Notifications")
 @Composable
-private fun NotificationsBluePreview() {
+private fun NotificationsPopulatedPreview() {
     AniMapTheme {
-        NotificationsScreen(
-            notifications = listOf(
-                AppNotification(
-                    id = "1",
-                    title = "Volunteer claimed your report",
-                    body = "Maya is en route to help the injured tabby near San Pablo Plaza.",
-                    timeLabel = "5 min ago",
-                    category = NotificationCategory.CLAIM_UPDATE,
-                    reportId = "rep_1",
-                    isUnread = true,
-                    isOwnReportUpdate = true
-                ),
-                AppNotification(
-                    id = "2",
-                    title = "Critical report 0.6 km away",
-                    body = "Limping puppy spotted near the wet market entrance.",
-                    timeLabel = "22 min ago",
-                    category = NotificationCategory.CRITICAL_NEARBY,
-                    reportId = "rep_2",
-                    isUnread = true
-                )
-            )
-        )
+        NotificationsScreen(notifications = previewNotificationsList())
+    }
+}
+
+@Preview(showBackground = true, name = "2. Empty Notifications")
+@Composable
+private fun NotificationsEmptyPreview() {
+    AniMapTheme {
+        NotificationsScreen(notifications = emptyList())
     }
 }

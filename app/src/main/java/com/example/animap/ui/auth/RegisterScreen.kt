@@ -21,14 +21,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -153,7 +153,7 @@ fun RegisterContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             RoleCard(
-                icon = Icons.Outlined.PhotoCamera,
+                icon = Icons.Rounded.PhotoCamera,
                 title = "Reporter",
                 subtitle = "Spot animals, find lost pets",
                 selected = role == Role.REPORTER,
@@ -163,7 +163,7 @@ fun RegisterContent(
                     .fillMaxHeight(),
             )
             RoleCard(
-                icon = Icons.Outlined.FavoriteBorder,
+                icon = Icons.Rounded.FavoriteBorder,
                 title = "Volunteer",
                 subtitle = "Respond and help rescue",
                 selected = role == Role.VOLUNTEER,
@@ -180,7 +180,7 @@ fun RegisterContent(
             value = displayName,
             onValueChange = onDisplayName,
             placeholder = "Enter your name",
-            leading = Icons.Outlined.Person,
+            leading = Icons.Rounded.Person,
             keyboardType = KeyboardType.Text,
             capitalization = KeyboardCapitalization.Words,
         )
@@ -191,7 +191,7 @@ fun RegisterContent(
             value = email,
             onValueChange = onEmail,
             placeholder = "Enter your email",
-            leading = Icons.Outlined.Email,
+            leading = Icons.Rounded.Email,
             isError = emailError,
             errorText = if (emailError) "Enter a valid email" else null,
             keyboardType = KeyboardType.Email,
@@ -203,14 +203,14 @@ fun RegisterContent(
             value = password,
             onValueChange = onPassword,
             placeholder = "Enter your password",
-            leading = Icons.Outlined.Lock,
+            leading = Icons.Rounded.Lock,
             isError = passwordError,
             keyboardType = KeyboardType.Password,
             visualTransformation = if (showPassword) VisualTransformation.None
             else PasswordVisualTransformation(),
             trailing = {
                 Icon(
-                    imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                     contentDescription = "Toggle password visibility",
                     tint = InkBrown,
                     modifier = Modifier
@@ -226,7 +226,7 @@ fun RegisterContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.WarningAmber,
+                    imageVector = Icons.Rounded.WarningAmber,
                     contentDescription = null,
                     tint = ErrorRed,
                     modifier = Modifier.size(16.dp)

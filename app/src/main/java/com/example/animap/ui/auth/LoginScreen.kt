@@ -17,10 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -95,7 +95,7 @@ fun LoginScreen(
         Spacer(Modifier.height(24.dp))
 
         Text(
-            text = "Welcome back to\nyour rescue network",
+            text = "Welcome back to your rescue network!",
             style = MaterialTheme.typography.headlineMedium,
             color = InkBrown,
         )
@@ -113,7 +113,7 @@ fun LoginScreen(
             value = email,
             onValueChange = { email = it },
             placeholder = "Enter your email",
-            leading = Icons.Outlined.Email,
+            leading = Icons.Rounded.Email,
             keyboardType = KeyboardType.Email,
             errorText = emailError,
         )
@@ -125,15 +125,15 @@ fun LoginScreen(
             value = password,
             onValueChange = { password = it },
             placeholder = "Enter your password",
-            leading = Icons.Outlined.Lock,
+            leading = Icons.Rounded.Lock,
             keyboardType = KeyboardType.Password,
             visualTransformation = if (passwordVisible) VisualTransformation.None
             else PasswordVisualTransformation(),
             errorText = passwordError,
             trailing = {
                 Icon(
-                    imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff
-                    else Icons.Outlined.Visibility,
+                    imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff
+                    else Icons.Rounded.Visibility,
                     contentDescription = if (passwordVisible) "Hide password" else "Show password",
                     tint = InkBrown,
                     modifier = Modifier

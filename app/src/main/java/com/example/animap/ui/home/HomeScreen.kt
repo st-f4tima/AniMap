@@ -25,7 +25,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -248,7 +250,8 @@ private fun HomeHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "WITHIN 2 KM · ${countLabel.uppercase(Locale.US)}",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily(Font(R.font.nunito_bold, FontWeight.Bold)),
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.6.sp,
                 color = InkMuted,
@@ -256,7 +259,7 @@ private fun HomeHeader(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "Nearby Reports",
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.ExtraBold,
                 color = InkBrown,
             )
@@ -281,7 +284,7 @@ private fun HomeHeader(
         }
 
         AniMapIconButton(
-            icon = Icons.Outlined.Notifications,
+            icon = Icons.Rounded.Notifications,
             contentDescription = "Notifications",
             shape = RoundedCornerShape(14.dp),
             showBadgeDot = hasUnreadNotifications,
@@ -485,7 +488,7 @@ private fun ReportCardContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = InkBrown,
                     maxLines = 2,
@@ -616,10 +619,10 @@ fun ReportThumbnail(
     }
 
     val placeholderRes = when (animal.trim().uppercase(Locale.US)) {
-        "CAT" -> R.drawable.cat_square
-        "DOG" -> R.drawable.dog_square
-        "BIRD" -> R.drawable.bird_square
-        else -> R.drawable.bunny_square
+        "CAT" -> R.drawable.placeholder_cat
+        "DOG" -> R.drawable.placeholder_dog
+        "BIRD" -> R.drawable.placeholder_bird
+        else -> R.drawable.placeholder_other
     }
 
     Box(
@@ -667,15 +670,15 @@ private fun formatRelativeTime(timestamp: Timestamp?): String {
     return "$days days ago"
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, name = "1. Header & Sync Banners")
 @Composable
-private fun HomeFeedBlueThemePreview() {
+private fun HomeHeaderAndBannersPreview() {
     AniMapTheme {
         Column(
             modifier = Modifier
                 .background(Cream)
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             HomeHeader(
                 reportCount = 3,
@@ -685,7 +688,65 @@ private fun HomeFeedBlueThemePreview() {
                 onNotificationClick = {},
                 onRefreshClick = {},
             )
-            FilterChipsRow(activeFilters = emptySet(), onToggleFilter = {})
+            HomeHeader(
+                reportCount = 0,
+                isRefreshing = true,
+                lastUpdatedLabel = "Updated 2m ago",
+                hasUnreadNotifications = false,
+                onNotificationClick = {},
+                onRefreshClick = {},
+            )
+            PendingSyncBanner(
+                pendingCount = 2,
+                failedCount = 0,
+                failedMessage = null,
+                onSyncNow = {},
+            )
+            PendingSyncBanner(
+                pendingCount = 0,
+                failedCount = 1,
+                failedMessage = "Network timeout while uploading photo.",
+                onSyncNow = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "2. Filter Chips")
+@Composable
+private fun FilterChipsPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FilterChipsRow(
+                activeFilters = emptySet(),
+                onToggleFilter = {},
+            )
+            FilterChipsRow(
+                activeFilters = ReportFilter.entries
+                    .filter { it != ReportFilter.ALL }
+                    .take(2)
+                    .toSet(),
+                onToggleFilter = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "3. Report Cards")
+@Composable
+private fun ReportCardsPreview() {
+    AniMapTheme {
+        Column(
+            modifier = Modifier
+                .background(Cream)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             ReportCardContent(
                 title = "Limping orange tabby near bakery",
                 animal = "CAT",
@@ -695,6 +756,42 @@ private fun HomeFeedBlueThemePreview() {
                 isPendingSync = false,
                 isOwnReport = true,
                 distanceKm = 0.4,
+                createdAt = null,
+                onClick = {},
+            )
+            ReportCardContent(
+                title = "Injured stray puppy by market gate",
+                animal = "DOG",
+                photoUrl = null,
+                severityLabel = "High",
+                statusLabel = "In progress",
+                isPendingSync = true,
+                isOwnReport = false,
+                distanceKm = 0.02,
+                createdAt = null,
+                onClick = {},
+            )
+            ReportCardContent(
+                title = "Grounded dove with hurt wing",
+                animal = "BIRD",
+                photoUrl = null,
+                severityLabel = "Low",
+                statusLabel = "Needs help",
+                isPendingSync = false,
+                isOwnReport = false,
+                distanceKm = 1.3,
+                createdAt = null,
+                onClick = {},
+            )
+            ReportCardContent(
+                title = "Lost rabbit spotted near park",
+                animal = "OTHER",
+                photoUrl = null,
+                severityLabel = "Missing",
+                statusLabel = "Needs help",
+                isPendingSync = false,
+                isOwnReport = false,
+                distanceKm = 1.8,
                 createdAt = null,
                 onClick = {},
             )

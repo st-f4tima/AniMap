@@ -32,10 +32,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -250,7 +250,7 @@ internal fun PermissionsContent(
         Spacer(Modifier.height(20.dp))
 
         PermissionCard(
-            icon = Icons.Outlined.LocationOn,
+            icon = Icons.Rounded.LocationOn,
             tileColor = BrandTeal,
             title = "Location",
             body = "Shows reports near you and places your sightings on the map. Only a volunteer who claims a report sees the exact spot.",
@@ -261,7 +261,7 @@ internal fun PermissionsContent(
         )
         Spacer(Modifier.height(16.dp))
         PermissionCard(
-            icon = Icons.Outlined.PhotoCamera,
+            icon = Icons.Rounded.PhotoCamera,
             tileColor = BrandAmber,
             title = "Camera",
             body = "Take a photo of the animal. Photos are shrunk on your phone first, so they send fast on weak signal.",
@@ -272,7 +272,7 @@ internal fun PermissionsContent(
         )
         Spacer(Modifier.height(16.dp))
         PermissionCard(
-            icon = Icons.Outlined.Notifications,
+            icon = Icons.Rounded.Notifications,
             tileColor = BrandOrange,
             title = "Notifications",
             body = "Get alerts for critical reports within 1 or 2 km, and updates on reports you filed.",
@@ -392,7 +392,7 @@ private fun AllowedPill(text: String) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            imageVector = Icons.Outlined.CheckCircle,
+            imageVector = Icons.Rounded.CheckCircle,
             contentDescription = null,
             tint = SuccessGreen,
             modifier = Modifier.size(20.dp),
