@@ -260,7 +260,7 @@ private fun HomeHeader(
             Text(
                 text = "Nearby Reports",
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = InkBrown,
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -488,7 +488,7 @@ private fun ReportCardContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = InkBrown,
                     maxLines = 2,
