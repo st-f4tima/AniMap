@@ -33,12 +33,20 @@ class ReportOutbox private constructor(private val appContext: Context) {
 
     val items: StateFlow<List<PendingReport>> = _items.asStateFlow()
 
-    /** Reports that are not yet on the server. */
     val pendingCount: Flow<Int> = items
         .map { list -> list.count { it.state != SyncState.SYNCED } }
         .distinctUntilChanged()
 
-    init { _items.value = load() }
+    init {
+        scope.launch {
+            lock.withLock {
+                _items.value = load()
+            }
+            if (_items.value.any { it.state == SyncState.PENDING }) {
+                scheduleSync()
+            }
+        }
+    }
 
     fun newPhotoFile(draftId: String) = File(dir, "${draftId}_${System.currentTimeMillis()}.jpg")
 
@@ -70,20 +78,36 @@ class ReportOutbox private constructor(private val appContext: Context) {
             .filter { it.state == SyncState.PENDING && it.id !in skip }
             .minByOrNull { it.createdAt }
 
-    /** Manual retry for a single report that gave up. */
     suspend fun retry(id: String) {
         update(id) { it.copy(state = SyncState.PENDING, attempts = 0, lastError = null) }
         scheduleSync(replace = true)
     }
 
-    /** Thread-safe reset of any FAILED items back to PENDING, followed by an immediate WorkManager run. */
+    /** Deletes a permanently failed draft and its local photo from disk. */
+    suspend fun discard(id: String) {
+        lock.withLock {
+            val target = _items.value.firstOrNull { it.id == id }
+            withContext(Dispatchers.IO) {
+                jsonFile(id).delete()
+                target?.photoFileName?.let { File(dir, it).delete() }
+            }
+            _items.value = _items.value.filterNot { it.id == id }
+        }
+    }
+
+    /** Thread-safe reset of any FAILED, stale SYNCING, or errored PENDING items, followed by an immediate WorkManager run. */
     fun syncNow() {
         scope.launch {
             lock.withLock {
                 val current = _items.value
-                if (current.any { it.state == SyncState.FAILED }) {
+                val needsReset = current.any {
+                    it.state == SyncState.FAILED ||
+                            it.state == SyncState.SYNCING ||
+                            (it.state == SyncState.PENDING && it.lastError != null)
+                }
+                if (needsReset) {
                     val reset = current.map {
-                        if (it.state == SyncState.FAILED) {
+                        if (it.state != SyncState.SYNCED) {
                             it.copy(state = SyncState.PENDING, attempts = 0, lastError = null)
                         } else {
                             it
