@@ -211,7 +211,7 @@ A quick tour of AniMap's six core screens and what you can do on each one:
   </tr>
   <tr>
     <td align="center" valign="top"><strong>1</strong></td>
-    <td valign="top"><strong>🔐 Sign Up, Log In & Guest Entry</strong></td>
+    <td valign="top"><strong>Sign Up, Log In & Guest Entry</strong></td>
     <td valign="top">
       <p><code>Reporter</code> · <code>Volunteer</code> · <code>Guest Mode</code></p>
       <ul>
@@ -222,7 +222,7 @@ A quick tour of AniMap's six core screens and what you can do on each one:
   </tr>
   <tr>
     <td align="center" valign="top"><strong>2</strong></td>
-    <td valign="top"><strong>🏠 Home — Nearby Reports Feed</strong></td>
+    <td valign="top"><strong>Home — Nearby Reports Feed</strong></td>
     <td valign="top">
       <p><code>All</code> · <code>Critical</code> · <code>Unclaimed</code> · <code>< 1 km</code> · <code>Yours</code></p>
       <ul>
@@ -233,7 +233,7 @@ A quick tour of AniMap's six core screens and what you can do on each one:
   </tr>
   <tr>
     <td align="center" valign="top"><strong>3</strong></td>
-    <td valign="top"><strong>🗺️ Interactive Sighting Map</strong></td>
+    <td valign="top"><strong>Interactive Sighting Map</strong></td>
     <td valign="top">
       <p><code>1 km Zone</code> · <code>2 km Zone</code> · <code>Clustered Pins</code></p>
       <ul>
@@ -244,7 +244,7 @@ A quick tour of AniMap's six core screens and what you can do on each one:
   </tr>
   <tr>
     <td align="center" valign="top"><strong>4</strong></td>
-    <td valign="top"><strong>➕ Guided 4-Step Report Wizard</strong></td>
+    <td valign="top"><strong>Guided 4-Step Report Wizard</strong></td>
     <td valign="top">
       <p><code>Photo</code> → <code>Location</code> → <code>Condition</code> → <code>Submit</code></p>
       <ul>
@@ -255,7 +255,7 @@ A quick tour of AniMap's six core screens and what you can do on each one:
   </tr>
   <tr>
     <td align="center" valign="top"><strong>5</strong></td>
-    <td valign="top"><strong>📋 My Tasks & Rescue Tracker</strong></td>
+    <td valign="top"><strong>My Tasks & Rescue Tracker</strong></td>
     <td valign="top">
       <p><code>Active</code> · <code>Completed</code> · <code>Reports</code></p>
       <ul>
@@ -266,7 +266,7 @@ A quick tour of AniMap's six core screens and what you can do on each one:
   </tr>
   <tr>
     <td align="center" valign="top"><strong>6</strong></td>
-    <td valign="top"><strong>👤 Profile & Offline Sync Hub</strong></td>
+    <td valign="top"><strong>Profile & Offline Sync Hub</strong></td>
     <td valign="top">
       <p><code>2 KM ZONE</code> · <code>All reports synced</code> · <code>SYNC</code></p>
       <ul>
