@@ -30,13 +30,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.animap.R
 import com.example.animap.data.outbox.AnimalKind
 import com.example.animap.data.outbox.Condition
+import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.BrandOrange
 import com.example.animap.ui.theme.BrandSand
+import com.example.animap.ui.theme.Cream
 import com.example.animap.ui.theme.InkBrown
 import com.example.animap.ui.theme.InkBrownSoft
 import com.example.animap.ui.theme.InkMuted
@@ -256,4 +259,59 @@ private fun animalIconRes(kind: AnimalKind): Int = when (kind.name.uppercase(Loc
     "DOG" -> R.drawable.ic_animal_dog
     "BIRD" -> R.drawable.ic_animal_bird
     else -> R.drawable.ic_animal_other
+}
+
+@Preview(showBackground = true, name = "1. Review Step - Default")
+@Composable
+private fun ReviewStepPreview() {
+    AniMapTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Cream)
+                .padding(top = 12.dp),
+        ) {
+            ReviewStep(
+                state = ReportFlowState(
+                    animal = AnimalKind.DOG,
+                    condition = Condition.INJURED,
+                    description = "Limping near the corner gate, friendly when approached slowly.",
+                    addressNote = "P. Burgos St, Poblacion, Batangas City",
+                    shareFirstName = true,
+                    online = true,
+                ),
+                onDescription = {},
+                onShareName = {},
+                onEditCondition = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "2. Review Step - Offline & Error")
+@Composable
+private fun ReviewStepOfflineErrorPreview() {
+    AniMapTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Cream)
+                .padding(top = 12.dp),
+        ) {
+            ReviewStep(
+                state = ReportFlowState(
+                    animal = AnimalKind.CAT,
+                    condition = Condition.INJURED,
+                    description = "",
+                    addressNote = "",
+                    shareFirstName = false,
+                    online = false,
+                    error = "Could not upload report. Saved to outbox.",
+                ),
+                onDescription = {},
+                onShareName = {},
+                onEditCondition = {},
+            )
+        }
+    }
 }
