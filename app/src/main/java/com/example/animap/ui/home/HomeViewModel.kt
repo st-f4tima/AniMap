@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.floor
 
 data class HomeUiState(
     val allReports: List<Report> = emptyList(),
@@ -45,6 +46,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         private const val MAX_RADIUS_KM = 2.0
         private val DEFAULT_COORDS = 13.9414 to 121.6234
         private val COMPLETED_STATUSES = setOf("FED", "TREATED", "RESCUED", "RESOLVED")
+
+        private fun severityPriority(severityLabel: String): Int = when (severityLabel.uppercase(Locale.US)) {
+            "CRITICAL" -> 4
+            "HIGH" -> 3
+            "MEDIUM", "MISSING" -> 2
+            "LOW" -> 1
+            else -> 0
+        }
     }
 
     private val repository = ReportRepository(application)
@@ -158,8 +167,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         (report.distanceKm != null && report.distanceKm <= MAX_RADIUS_KM)
             }
             .sortedWith(
+                // 1. Keep local unsynced/failed submissions at the very top
                 compareByDescending<Report> { it.isPendingSync }
-                    .thenByDescending { it.severityLabel == "Critical" }
+                    // 2. Unclaimed reports needing a volunteer stack above already-claimed ones
+                    .thenBy { it.status.uppercase(Locale.US) == "IN_PROGRESS" }
+                    // 3. Full severity rank (Critical > High > Medium/Missing > Low)
+                    .thenByDescending { severityPriority(it.severityLabel) }
+                    // 4. Proximity zone (~300m bands) so nearby emergencies stay prioritized
+                    .thenBy { floor((it.distanceKm ?: Double.MAX_VALUE) / 0.3).toInt() }
+                    // 5. Newer reports stack above older ones within the same zone & severity
+                    .thenByDescending { it.createdAt?.toDate()?.time ?: 0L }
+                    // 6. Exact distance tie-breaker
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
 
@@ -283,6 +301,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun syncNow() {
         repository.syncPendingWrites()
+    }
+
+    fun discardFailedReports() {
+        viewModelScope.launch {
+            val failedIds = outbox.items.value
+                .filter { it.state == SyncState.FAILED }
+                .map { it.id }
+            failedIds.forEach { outbox.discard(it) }
+        }
     }
 
     fun markNotificationRead(notificationId: String) {

@@ -25,9 +25,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -39,7 +40,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,10 +96,64 @@ fun HomeScreen(
     onNavigateTab: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
+    var showDiscardDialog by remember { mutableStateOf(false) }
 
     EnsureLocationReady(
         onLocationReady = { viewModel.refresh() }
     )
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = if (state.failedSyncCount == 1) {
+                        "Discard failed report?"
+                    } else {
+                        "Discard ${state.failedSyncCount} failed reports?"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = InkBrown,
+                )
+            },
+            text = {
+                Text(
+                    text = "This removes the unsent report from your phone so you can move on. Reports already sent will not be affected.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkMuted,
+                )
+            },
+            confirmButton = {
+                Text(
+                    text = "DISCARD",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = ErrorRed,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            showDiscardDialog = false
+                            viewModel.discardFailedReports()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            },
+            dismissButton = {
+                Text(
+                    text = "KEEP",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = InkMuted,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { showDiscardDialog = false }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            },
+        )
+    }
 
     Scaffold(
         containerColor = Cream,
@@ -168,6 +226,7 @@ fun HomeScreen(
                             failedCount = state.failedSyncCount,
                             failedMessage = state.failedSyncMessage,
                             onSyncNow = { viewModel.syncNow() },
+                            onDiscardFailed = { showDiscardDialog = true },
                         )
                     }
                 }
@@ -223,6 +282,7 @@ fun HomeScreen(
                             report = report,
                             isOwnReport = report.reporterId == state.currentUserId,
                             onClick = { onSelectReport(report) },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -299,6 +359,7 @@ private fun PendingSyncBanner(
     failedCount: Int,
     failedMessage: String?,
     onSyncNow: () -> Unit,
+    onDiscardFailed: () -> Unit = {},
 ) {
     val hasFailures = failedCount > 0
     val total = pendingCount + failedCount
@@ -360,7 +421,20 @@ private fun PendingSyncBanner(
                     color = InkMuted,
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            if (hasFailures) {
+                Text(
+                    text = "DISCARD",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                    color = InkMuted,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onDiscardFailed)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
             Text(
                 text = if (hasFailures) "RETRY" else "SYNC NOW",
                 style = MaterialTheme.typography.labelMedium,
@@ -432,6 +506,7 @@ private fun ReportCard(
     report: Report,
     isOwnReport: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     ReportCardContent(
         title = report.displayTitle,
@@ -444,6 +519,7 @@ private fun ReportCard(
         distanceKm = report.distanceKm,
         createdAt = report.createdAt,
         onClick = onClick,
+        modifier = modifier,
     )
 }
 
@@ -459,6 +535,7 @@ private fun ReportCardContent(
     distanceKm: Double?,
     createdAt: Timestamp?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val badgeShape = RoundedCornerShape(6.dp)
 
@@ -466,7 +543,7 @@ private fun ReportCardContent(
         color = SurfaceWhite,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, OutlineSoft),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
     ) {
@@ -707,6 +784,7 @@ private fun HomeHeaderAndBannersPreview() {
                 failedCount = 1,
                 failedMessage = "Network timeout while uploading photo.",
                 onSyncNow = {},
+                onDiscardFailed = {},
             )
         }
     }
