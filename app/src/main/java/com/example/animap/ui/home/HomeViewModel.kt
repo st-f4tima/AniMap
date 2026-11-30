@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.floor
 
 data class HomeUiState(
     val allReports: List<Report> = emptyList(),
@@ -43,7 +44,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val MAX_RADIUS_KM = 2.0
+        private val DEFAULT_COORDS = 13.9414 to 121.6234
         private val COMPLETED_STATUSES = setOf("FED", "TREATED", "RESCUED", "RESOLVED")
+
+        private fun severityPriority(severityLabel: String): Int = when (severityLabel.uppercase(Locale.US)) {
+            "CRITICAL" -> 4
+            "HIGH" -> 3
+            "MEDIUM", "MISSING" -> 2
+            "LOW" -> 1
+            else -> 0
+        }
     }
 
     private val repository = ReportRepository(application)
@@ -84,6 +94,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val nearbyReportsFlow: Flow<List<Report>> =
+        _userCoords.flatMapLatest { coords ->
+            val (lat, lng) = coords ?: DEFAULT_COORDS
+            repository.observeReportsInRadius(
+                centerLat = lat,
+                centerLng = lng,
+                radiusKm = MAX_RADIUS_KM,
+            )
+        }
+
     private val remoteNotificationsFlow: Flow<List<AppNotification>> =
         _currentUid.flatMapLatest { uid ->
             if (uid.isBlank() || uid == "demo_user") {
@@ -109,7 +129,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     val uiState: StateFlow<HomeUiState> = combine(
-        repository.observeReports(),
+        nearbyReportsFlow,
         _activeFilters,
         _isOffline,
         _isRefreshing,
@@ -132,7 +152,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         val outboxItems = values[7] as List<PendingReport>
 
-        val (uLat, uLng) = coords ?: (13.9498 to 121.6290)
+        val (uLat, uLng) = coords ?: DEFAULT_COORDS
 
         val enriched = rawReports.map { report ->
             val dist = if (report.lat != 0.0 && report.lng != 0.0) {
@@ -147,8 +167,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         (report.distanceKm != null && report.distanceKm <= MAX_RADIUS_KM)
             }
             .sortedWith(
+                // 1. Keep local unsynced/failed submissions at the very top
                 compareByDescending<Report> { it.isPendingSync }
-                    .thenByDescending { it.severityLabel == "Critical" }
+                    // 2. Unclaimed reports needing a volunteer stack above already-claimed ones
+                    .thenBy { it.status.uppercase(Locale.US) == "IN_PROGRESS" }
+                    // 3. Full severity rank (Critical > High > Medium/Missing > Low)
+                    .thenByDescending { severityPriority(it.severityLabel) }
+                    // 4. Proximity zone (~300m bands) so nearby emergencies stay prioritized
+                    .thenBy { floor((it.distanceKm ?: Double.MAX_VALUE) / 0.3).toInt() }
+                    // 5. Newer reports stack above older ones within the same zone & severity
+                    .thenByDescending { it.createdAt?.toDate()?.time ?: 0L }
+                    // 6. Exact distance tie-breaker
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
 
@@ -274,6 +303,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         repository.syncPendingWrites()
     }
 
+    fun discardFailedReports() {
+        viewModelScope.launch {
+            val failedIds = outbox.items.value
+                .filter { it.state == SyncState.FAILED }
+                .map { it.id }
+            failedIds.forEach { outbox.discard(it) }
+        }
+    }
+
     fun markNotificationRead(notificationId: String) {
         val uid = _currentUid.value
         if (uid.isBlank() || uid == "demo_user" || notificationId == "sync_pending") return
@@ -297,8 +335,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private fun refreshLocation() {
         viewModelScope.launch {
             val coords = repository.getCurrentLocation()
-            _userCoords.value = coords
             if (coords != null) {
+                _userCoords.value = coords
                 repository.updateUserLastLocation(_currentUid.value, coords.first, coords.second)
             }
         }

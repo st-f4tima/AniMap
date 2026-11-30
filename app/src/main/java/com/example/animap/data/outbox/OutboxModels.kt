@@ -28,7 +28,6 @@ enum class SyncState { PENDING, SYNCING, SYNCED, FAILED }
 
 data class SeveritySuggestion(val severity: Severity, val summary: String)
 
-/** Simple, explainable rules. Tune them freely. */
 fun suggestSeverity(condition: Condition, factors: Set<Factor>): SeveritySuggestion {
     var level = when (condition) {
         Condition.INJURED -> Severity.HIGH
@@ -66,7 +65,6 @@ private fun joinNatural(items: List<String>): String = when (items.size) {
     else -> items.dropLast(1).joinToString(", ") + " and " + items.last()
 }
 
-/** Snaps to the centre of a ~330 m grid cell. This is what the public map is allowed to see. */
 fun approximate(lat: Double, lng: Double, cell: Double = 0.003): Pair<Double, Double> {
     fun snap(v: Double) = Math.round((floor(v / cell) * cell + cell / 2) * 1_000_000) / 1_000_000.0
     return snap(lat) to snap(lng)
@@ -95,6 +93,7 @@ data class PendingReport(
     val attempts: Int,
     val lastError: String?,
     val syncedAt: Long?,
+    val syncingStartedAt: Long? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("createdAt", createdAt)
@@ -112,6 +111,7 @@ data class PendingReport(
         put("state", state.name); put("attempts", attempts)
         lastError?.let { put("lastError", it) }
         syncedAt?.let { put("syncedAt", it) }
+        syncingStartedAt?.let { put("syncingStartedAt", it) }
     }
 
     companion object {
@@ -148,6 +148,7 @@ data class PendingReport(
                 attempts = o.optInt("attempts", 0),
                 lastError = o.str("lastError"),
                 syncedAt = if (o.has("syncedAt")) o.getLong("syncedAt") else null,
+                syncingStartedAt = if (o.has("syncingStartedAt")) o.getLong("syncingStartedAt") else null,
             )
         }
     }
