@@ -56,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -105,8 +104,8 @@ internal fun PhotoStep(
     var cameraGranted by remember { mutableStateOf(cameraAllowed()) }
     var cameraBlocked by rememberSaveable { mutableStateOf(false) }
     var captureError by remember { mutableStateOf<String?>(null) }
-    var flashMode by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_AUTO) }
-    var backLens by remember { mutableStateOf(true) }
+    var flashMode by rememberSaveable { mutableIntStateOf(ImageCapture.FLASH_MODE_AUTO) }
+    var backLens by rememberSaveable { mutableStateOf(true) }
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         cameraGranted = ok
@@ -132,7 +131,12 @@ internal fun PhotoStep(
     val controller = remember(isPreview) {
         if (isPreview) null else LifecycleCameraController(context).apply {
             setEnabledUseCases(CameraController.IMAGE_CAPTURE)
-            imageCaptureFlashMode = ImageCapture.FLASH_MODE_AUTO
+            imageCaptureFlashMode = flashMode
+            cameraSelector = if (backLens) {
+                CameraSelector.DEFAULT_BACK_CAMERA
+            } else {
+                CameraSelector.DEFAULT_FRONT_CAMERA
+            }
         }
     }
     DisposableEffect(cameraGranted, lifecycleOwner, controller) {

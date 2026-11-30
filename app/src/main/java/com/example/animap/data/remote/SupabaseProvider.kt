@@ -11,15 +11,20 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 object SupabaseProvider {
+    @Volatile
+    var forceRefreshNextToken: Boolean = false
+
     val client: SupabaseClient = createSupabaseClient(
         supabaseUrl = BuildConfig.SUPABASE_URL,
         supabaseKey = BuildConfig.SUPABASE_ANON_KEY
     ) {
-        requestTimeout = 30.seconds
+        requestTimeout = 35.seconds
         install(Storage)
         accessToken = {
-            withTimeoutOrNull(5_000L) {
-                Firebase.auth.currentUser?.getIdToken(false)?.await()?.token
+            val force = forceRefreshNextToken
+            if (force) forceRefreshNextToken = false
+            withTimeoutOrNull(8_000L) {
+                Firebase.auth.currentUser?.getIdToken(force)?.await()?.token
             }
         }
     }
