@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -36,7 +37,7 @@ import com.example.animap.ui.components.AniMapButton
 import com.example.animap.ui.theme.AniMapTheme
 import com.example.animap.ui.theme.BrandOrange
 import com.example.animap.ui.theme.LinkOrange
-import com.example.animap.ui.theme.TitleFontFamily
+import com.example.animap.ui.theme.OpeningFontFamily
 
 @Composable
 fun OpeningScreen(
@@ -49,10 +50,7 @@ fun OpeningScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Pastel vector map, floating pins, and transparent-background dog + cat
         OpeningArtwork(modifier = Modifier.align(Alignment.TopCenter))
-
-        // "Finding rescues near you..." pill
         Surface(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -79,8 +77,7 @@ fun OpeningScreen(
                 )
             }
         }
-
-        // Bottom sheet (kept matching your layout)
+        
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -98,7 +95,6 @@ fun OpeningScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Wordmark in Otomanopee One: "Ani" in InkBrown, "Map" in BrandOrange
                 Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground)) {
@@ -108,8 +104,9 @@ fun OpeningScreen(
                             append("Map")
                         }
                     },
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontFamily = TitleFontFamily,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontFamily = OpeningFontFamily,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 42.sp,
                         lineHeight = 50.sp
                     )
@@ -117,7 +114,6 @@ fun OpeningScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Subtitle in Nunito
                 Text(
                     text = "See an animal in need? Alert your neighbors in seconds.",
                     style = MaterialTheme.typography.bodyLarge,
@@ -127,7 +123,6 @@ fun OpeningScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Uses your tactile AniMapButton with the teal + darker lip palette
                 AniMapButton(
                     text = "Get started",
                     onClick = onGetStarted,
