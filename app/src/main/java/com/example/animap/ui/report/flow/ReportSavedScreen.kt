@@ -1,6 +1,8 @@
 package com.example.animap.ui.report.flow
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -33,11 +35,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.animap.R
 import com.example.animap.data.outbox.AnimalKind
 import com.example.animap.data.outbox.Condition
 import com.example.animap.data.outbox.PendingReport
@@ -57,6 +63,7 @@ import com.example.animap.ui.theme.InkBrownSoft
 import com.example.animap.ui.theme.Success
 import com.example.animap.ui.theme.SurfaceWhite
 import java.io.File
+import java.util.Locale
 
 private enum class Phase { QUEUED, SENDING, SENT, FAILED }
 
@@ -79,7 +86,9 @@ internal fun ReportSavedScreen(
         return
     }
 
-    val photo = remember(r.photoFileName) { vm.photoOf(r) }
+    val photo = remember(r.photoFileName) {
+        if (r.photoFileName.isNullOrBlank()) null else vm.photoOf(r)?.takeIf { it.exists() }
+    }
     ReportSavedContent(
         report = r,
         photo = photo,
@@ -116,6 +125,8 @@ internal fun ReportSavedContent(
         Phase.FAILED -> "Saved. Couldn't send yet." to "Your report is safe on this phone.\nWe'll keep trying, or you can retry now."
     }
     val injured = report.condition == Condition.INJURED
+    val palette = severityPalette(report.severity)
+    val validPhoto = photo?.takeIf { it.exists() }
 
     Column(
         modifier
@@ -128,7 +139,7 @@ internal fun ReportSavedContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // Avatar with status badge
+        // Avatar circle: shows captured photo or placeholder_<animal> drawable
         Box(Modifier.size(200.dp)) {
             Box(
                 Modifier
@@ -137,15 +148,26 @@ internal fun ReportSavedContent(
                     .background(BrandTealTint)
                     .padding(8.dp)
             ) {
-                PhotoThumb(
-                    file = photo,
-                    animal = report.animal,
-                    injured = injured,
-                    background = severityPalette(report.severity).container,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape),
-                )
+                if (validPhoto != null) {
+                    PhotoThumb(
+                        file = validPhoto,
+                        animal = report.animal,
+                        injured = injured,
+                        background = palette.container,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape),
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = animalPlaceholderRes(report.animal)),
+                        contentDescription = report.animal.label,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape),
+                    )
+                }
             }
             val badgeColor = when (phase) {
                 Phase.SENT -> Success
@@ -194,17 +216,38 @@ internal fun ReportSavedContent(
         )
         Spacer(Modifier.height(20.dp))
 
+        // Report summary bar: uses captured photo if available, or tinted ic_animal_* icon if not
         FlowCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PhotoThumb(
-                    file = photo,
-                    animal = report.animal,
-                    injured = injured,
-                    background = severityPalette(report.severity).container,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(14.dp)),
-                )
+                val thumbShape = RoundedCornerShape(14.dp)
+                if (validPhoto != null) {
+                    PhotoThumb(
+                        file = validPhoto,
+                        animal = report.animal,
+                        injured = injured,
+                        background = palette.container,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(thumbShape),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(thumbShape)
+                            .background(palette.container)
+                            .border(1.dp, palette.headline.copy(alpha = 0.25f), thumbShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(id = animalIconRes(report.animal)),
+                            contentDescription = report.animal.label,
+                            contentScale = ContentScale.Fit,
+                            colorFilter = ColorFilter.tint(palette.headline),
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         "${report.condition.label} ${report.animal.label.lowercase()} · ${report.severity.label}",
@@ -273,6 +316,22 @@ internal fun ReportSavedContent(
         Spacer(Modifier.height(8.dp))
         LinkButton("Report another animal", onReportAnother)
     }
+}
+
+@DrawableRes
+private fun animalPlaceholderRes(kind: AnimalKind): Int = when (kind.name.uppercase(Locale.US)) {
+    "CAT" -> R.drawable.placeholder_cat
+    "DOG" -> R.drawable.placeholder_dog
+    "BIRD" -> R.drawable.placeholder_bird
+    else -> R.drawable.placeholder_other
+}
+
+@DrawableRes
+private fun animalIconRes(kind: AnimalKind): Int = when (kind.name.uppercase(Locale.US)) {
+    "CAT" -> R.drawable.ic_animal_cat
+    "DOG" -> R.drawable.ic_animal_dog
+    "BIRD" -> R.drawable.ic_animal_bird
+    else -> R.drawable.ic_animal_other
 }
 
 @Composable
