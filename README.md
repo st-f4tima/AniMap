@@ -1,22 +1,23 @@
-<h1 align="center">
-  <img width="2200" height="500" alt="AniMap Banner" src="https://github.com/user-attachments/assets/a5d691fe-41d2-41fa-9a10-851f15bf480a" />
-</h1>
+<div align="center">
+  <img width="100%" alt="AniMap Banner" src="https://github.com/user-attachments/assets/a5d691fe-41d2-41fa-9a10-851f15bf480a" />
+</div>
+
+<br/>
 
 <div align="center">
 
-<img src="https://img.shields.io/badge/Kotlin%202.4.0-EE7F2D?style=for-the-badge&logo=kotlin&logoColor=white">
-<img src="https://img.shields.io/badge/Jetpack%20Compose-66BBB6?style=for-the-badge&logo=jetpackcompose&logoColor=2B1D14">
-<img src="https://img.shields.io/badge/Android%20Studio-1E6B3E?style=for-the-badge&logo=androidstudio&logoColor=white">
-<img src="https://img.shields.io/badge/Gradle-266D69?style=for-the-badge&logo=gradle&logoColor=white">
-<img src="https://img.shields.io/badge/MVVM-EEC45E?style=for-the-badge&logo=materialdesignicons&logoColor=2B1D14">
-<img src="https://img.shields.io/badge/Android%20(API%2024%E2%80%9337)-4A9993?style=for-the-badge&logo=android&logoColor=white">
-<br/>
-<img src="https://img.shields.io/badge/Firebase-C79D3B?style=for-the-badge&logo=firebase&logoColor=white">
-<img src="https://img.shields.io/badge/Supabase-266D69?style=for-the-badge&logo=supabase&logoColor=white">
-<img src="https://img.shields.io/badge/OpenStreetMap-C4621A?style=for-the-badge&logo=openstreetmap&logoColor=white">
-<img src="https://img.shields.io/badge/MapTiler-EE7F2D?style=for-the-badge&logo=maptiler&logoColor=white">
-<img src="https://img.shields.io/badge/CameraX-1E6B3E?style=for-the-badge&logo=android&logoColor=white">
-<img src="https://img.shields.io/badge/WorkManager-4A9993?style=for-the-badge&logo=android&logoColor=white">
+<img src="https://img.shields.io/badge/Kotlin%202.4.0-F8B88B?style=for-the-badge&logo=kotlin&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/Jetpack%20Compose-F6D98E?style=for-the-badge&logo=jetpackcompose&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/MVVM-E9CCAE?style=for-the-badge&logo=materialdesignicons&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/Gradle-A8DDB5?style=for-the-badge&logo=gradle&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/API%2024%E2%80%9337-8FD3CE?style=for-the-badge&logo=android&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/OpenStreetMap-F4A98E?style=for-the-badge&logo=openstreetmap&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/Android%20Studio-F8B88B?style=for-the-badge&logo=androidstudio&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/Firebase-F6D98E?style=for-the-badge&logo=firebase&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/Supabase-E9CCAE?style=for-the-badge&logo=supabase&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/MapTiler-A8DDB5?style=for-the-badge&logo=maptiler&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/CameraX-8FD3CE?style=for-the-badge&logo=android&logoColor=2B1D14">
+<img src="https://img.shields.io/badge/WorkManager-F4A98E?style=for-the-badge&logo=android&logoColor=2B1D14">
 
 </div>
 
@@ -134,7 +135,8 @@ From spotting an animal to completing a rescue—here is how AniMap works in six
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <h3>🐾 1. Choose Role or Guest Mode</h3>
+      <p><strong>🐾 Step 1</strong></p>
+      <h3>Choose Role or Guest Mode</h3>
       <p><code>Reporter</code> · <code>Volunteer</code> · <code>Guest Mode</code></p>
       <ul>
         <li>Open <strong>AniMap</strong> to sign in or register as a <strong>Reporter</strong> or <strong>Volunteer</strong>.</li>
@@ -142,7 +144,8 @@ From spotting an animal to completing a rescue—here is how AniMap works in six
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>📋 2. Browse Nearby Reports</h3>
+      <p><strong>📋 Step 2</strong></p>
+      <h3>Browse Nearby Reports</h3>
       <p><code>2 km Feed</code> · <code>Urgency Badges</code> · <code>Quick Filters</code></p>
       <ul>
         <li>Land on the live <strong>Nearby Reports</strong> feed showing sightings within <strong>2 km</strong> with distance and status pills.</li>
@@ -152,7 +155,8 @@ From spotting an animal to completing a rescue—here is how AniMap works in six
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🗺️ 3. Inspect the Sighting Map</h3>
+      <p><strong>🗺️ Step 3</strong></p>
+      <h3>Inspect the Sighting Map</h3>
       <p><code>OpenStreetMap</code> · <code>1 km / 2 km Rings</code> · <code>Pin Preview</code></p>
       <ul>
         <li>Switch to the <strong>Map</strong> tab to explore clustered, color-coded pins around your area.</li>
@@ -160,7 +164,8 @@ From spotting an animal to completing a rescue—here is how AniMap works in six
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>📸 4. Log a Sighting in 4 Steps</h3>
+      <p><strong>📸 Step 4</strong></p>
+      <h3>Log a Sighting in 4 Steps</h3>
       <p><code>Photo</code> → <code>Location</code> → <code>Condition</code> → <code>Submit</code></p>
       <ul>
         <li>Tap <strong><code>+</code> Report</strong> to snap a photo (or use fallback art), confirm the GPS pin, and pick species and condition.</li>
@@ -170,7 +175,8 @@ From spotting an animal to completing a rescue—here is how AniMap works in six
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🚑 5. Claim & Complete Rescues</h3>
+      <p><strong>🚑 Step 5</strong></p>
+      <h3>Claim & Complete Rescues</h3>
       <p><code>Exclusive Lock</code> · <code>Directions</code> · <code>Rescued / Treated / Fed</code></p>
       <ul>
         <li>Volunteers tap <strong>Claim Task</strong> to lock an open sighting exclusively and prevent duplicate trips.</li>
@@ -178,7 +184,8 @@ From spotting an animal to completing a rescue—here is how AniMap works in six
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🔔 6. Track Alerts & Sync Status</h3>
+      <p><strong>🔔 Step 6</strong></p>
+      <h3>Track Alerts & Sync Status</h3>
       <p><code>Bell Alerts</code> · <code>Stats</code> · <code>Manual SYNC</code></p>
       <ul>
         <li>Tap the <strong>bell icon</strong> on Home for 2 km critical injury alerts and live updates on your reports.</li>
@@ -192,20 +199,31 @@ From spotting an animal to completing a rescue—here is how AniMap works in six
 
 <h1>📱 App Walkthrough</h1>
 
+<div align="justify">
+
 A quick tour of AniMap's six core screens and what you can do on each one:
 
 <table width="100%">
   <tr>
-    <td width="50%" valign="top">
-      <h3>🔐 1. Sign Up, Log In & Guest Entry</h3>
+    <th align="center" width="6%">#</th>
+    <th align="left" width="24%">Screen</th>
+    <th align="left" width="70%">Overview</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><strong>1</strong></td>
+    <td valign="top"><strong>🔐 Sign Up, Log In & Guest Entry</strong></td>
+    <td valign="top">
       <p><code>Reporter</code> · <code>Volunteer</code> · <code>Guest Mode</code></p>
       <ul>
         <li>Switch between <strong>Sign up</strong> and <strong>Log in</strong> with instant inline field validation.</li>
         <li>Pick your primary role anytime or tap <strong>Continue as Guest (Report Only)</strong> during emergencies.</li>
       </ul>
     </td>
-    <td width="50%" valign="top">
-      <h3>🏠 2. Home — Nearby Reports Feed</h3>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><strong>2</strong></td>
+    <td valign="top"><strong>🏠 Home — Nearby Reports Feed</strong></td>
+    <td valign="top">
       <p><code>All</code> · <code>Critical</code> · <code>Unclaimed</code> · <code>< 1 km</code> · <code>Yours</code></p>
       <ul>
         <li>Live scrollable list of local sightings within <strong>2 km</strong> with species, distance, and urgency pills.</li>
@@ -214,16 +232,20 @@ A quick tour of AniMap's six core screens and what you can do on each one:
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <h3>🗺️ 3. Interactive Sighting Map</h3>
+    <td align="center" valign="top"><strong>3</strong></td>
+    <td valign="top"><strong>🗺️ Interactive Sighting Map</strong></td>
+    <td valign="top">
       <p><code>1 km Zone</code> · <code>2 km Zone</code> · <code>Clustered Pins</code></p>
       <ul>
         <li>Explore nearby sightings on OpenStreetMap with color-coded urgency pins and search filters.</li>
         <li>Tap any pin or cluster to preview case details in a bottom sheet.</li>
       </ul>
     </td>
-    <td width="50%" valign="top">
-      <h3>➕ 4. Guided 4-Step Report Wizard</h3>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><strong>4</strong></td>
+    <td valign="top"><strong>➕ Guided 4-Step Report Wizard</strong></td>
+    <td valign="top">
       <p><code>Photo</code> → <code>Location</code> → <code>Condition</code> → <code>Submit</code></p>
       <ul>
         <li>Auto-compresses photos to <strong>≤ 500 KB</strong> and displays species artwork if skipped.</li>
@@ -232,16 +254,20 @@ A quick tour of AniMap's six core screens and what you can do on each one:
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <h3>📋 5. My Tasks & Rescue Tracker</h3>
+    <td align="center" valign="top"><strong>5</strong></td>
+    <td valign="top"><strong>📋 My Tasks & Rescue Tracker</strong></td>
+    <td valign="top">
       <p><code>Active</code> · <code>Completed</code> · <code>Reports</code></p>
       <ul>
         <li>Volunteers lock open cases exclusively, launch directions, and mark outcomes (<strong>Rescued</strong>, <strong>Treated</strong>, or <strong>Fed</strong>).</li>
         <li>Reporters follow live status progress from submission to resolution.</li>
       </ul>
     </td>
-    <td width="50%" valign="top">
-      <h3>👤 6. Profile & Offline Sync Hub</h3>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><strong>6</strong></td>
+    <td valign="top"><strong>👤 Profile & Offline Sync Hub</strong></td>
+    <td valign="top">
       <p><code>2 KM ZONE</code> · <code>All reports synced</code> · <code>SYNC</code></p>
       <ul>
         <li>Displays your <strong>Reports</strong>, <strong>Rescues</strong>, and <strong>Active</strong> counters alongside your role badge.</li>
@@ -250,6 +276,8 @@ A quick tour of AniMap's six core screens and what you can do on each one:
     </td>
   </tr>
 </table>
+
+</div>
 
 <br/>
 
@@ -519,26 +547,32 @@ AniMap/
 
 <br/>
 
-<h1>👥 Project Team</h1>
+<h1 align="center">ᴅᴇᴠᴇʟᴏᴘᴇʀs</h1>
 
-<table width="100%">
-  <tr>
-    <th align="left" width="50%">Developers</th>
-    <th align="left" width="50%">GitHub</th>
-  </tr>
-
-  <tr>
-    <td>Kishean Carisse Auditor</td>
-    <td><a href="https://github.com/carissseee"><img src="https://img.shields.io/badge/carissseee-EE7F2D?style=for-the-badge&logo=github&logoColor=white"/></a></td>
-  </tr>
-
-  <tr>
-    <td>Geanne Margaret Calabia</td>
-    <td><a href="https://github.com/ennage"><img src="https://img.shields.io/badge/ennage-4A9993?style=for-the-badge&logo=github&logoColor=white"/></a></td>
-  </tr>
-
-  <tr>
-    <td>Fatima Pura</td>
-    <td><a href="https://github.com/st-f4tima"><img src="https://img.shields.io/badge/st--f4tima-266D69?style=for-the-badge&logo=github&logoColor=white"/></a></td>
-  </tr>
-</table>
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="175">
+        <a href="https://github.com/carissseee">
+          <img src="https://github.com/carissseee.png?size=250" width="125" height="125" alt="carissseee" />
+          <br />
+          <img src="https://img.shields.io/badge/%C2%A0%C2%A0%C2%A0carissseee%C2%A0%C2%A0%C2%A0-8FD3CE?style=for-the-badge&logo=github&logoColor=2B1D14" alt="carissseee" />
+        </a>
+      </td>
+      <td align="center" width="175">
+        <a href="https://github.com/ennage">
+          <img src="https://github.com/ennage.png?size=250" width="125" height="125" alt="ennage" />
+          <br />
+          <img src="https://img.shields.io/badge/%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0ennage%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0-C2E5A0?style=for-the-badge&logo=github&logoColor=2B1D14" alt="ennage" />
+        </a>
+      </td>
+      <td align="center" width="175">
+        <a href="https://github.com/st-f4tima">
+          <img src="https://github.com/st-f4tima.png?size=250" width="125" height="125" alt="st-f4tima" />
+          <br />
+          <img src="https://img.shields.io/badge/%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0st--f4tima%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0%C2%A0-F6D98E?style=for-the-badge&logo=github&logoColor=2B1D14" alt="st-f4tima" />
+        </a>
+      </td>
+    </tr>
+  </table>
+</div>
