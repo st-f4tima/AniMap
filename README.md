@@ -47,6 +47,7 @@
   </p>
 
 </div>
+<br/>
 
 <h3 align="center" id="-why-animap">✦ ⋆ ˚｡ 🐾 𝐖𝐇𝐘 𝐀𝐍𝐈𝐌𝐀𝐏 🐾 ˚｡ ⋆ ✦</h3>
 
@@ -66,37 +67,37 @@ Social media rescue threads are scattered, slow, and easy to miss—especially w
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <strong>1. Sign In or Go Guest</strong><br/>
-      <code>Reporter</code> · <code>Volunteer</code> · <code>Guest Mode</code>
+      <h4>🪪 1. Sign In or Go Guest</h4>
+      <sub><code>Reporter</code> · <code>Volunteer</code> · <code>Guest Mode</code></sub>
       <p>Register or log in, switch roles anytime, or tap <strong>Continue as Guest</strong> for immediate emergency reporting.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>2. Browse Nearby Reports</strong><br/>
-      <code>2 km Feed</code> · <code>Critical</code> · <code>Unclaimed</code> · <code>&lt; 1 km</code>
+      <h4>🔔 2. Browse Nearby Reports</h4>
+      <sub><code>2 km Feed</code> · <code>Critical</code> · <code>Unclaimed</code> · <code>&lt; 1 km</code></sub>
       <p>View live sightings within 2 km with species, distance, and urgency pills, plus a bell feed for proximity alerts.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>3. Explore the Sighting Map</strong><br/>
-      <code>OpenStreetMap</code> · <code>1 km / 2 km Rings</code>
+      <h4>📍 3. Explore the Sighting Map</h4>
+      <sub><code>OpenStreetMap</code> · <code>1 km / 2 km Rings</code></sub>
       <p>Inspect clustered, color-coded pins on OpenStreetMap, toggle radius rings, and tap any pin for a bottom-sheet preview.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>4. Report in 4 Steps</strong><br/>
-      <code>Photo</code> → <code>Location</code> → <code>Condition</code> → <code>Submit</code>
+      <h4>📸 4. Report in 4 Steps</h4>
+      <sub><code>Photo</code> → <code>Location</code> → <code>Condition</code> → <code>Submit</code></sub>
       <p>Auto-compresses photos to ≤ 500 KB (or uses species fallback art). Sends immediately online or queues in the offline outbox.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>5. Claim &amp; Resolve Rescues</strong><br/>
-      <code>Active</code> · <code>Completed</code> · <code>Reports</code>
+      <h4>🐾 5. Claim &amp; Resolve Rescues</h4>
+      <sub><code>Active</code> · <code>Completed</code> · <code>Reports</code></sub>
       <p>Volunteers lock open cases exclusively, launch external turn-by-turn directions, and log outcomes (<strong>Rescued</strong>, <strong>Treated</strong>, or <strong>Fed</strong>).</p>
     </td>
     <td width="50%" valign="top">
-      <strong>6. Track Stats &amp; Outbox Health</strong><br/>
-      <code>2 KM ZONE</code> · <code>All reports synced</code> · <code>SYNC</code>
+      <h4>📊 6. Track Stats &amp; Outbox Health</h4>
+      <sub><code>2 KM ZONE</code> · <code>All reports synced</code> · <code>SYNC</code></sub>
       <p>Monitor <strong>Reports</strong>, <strong>Rescues</strong>, and <strong>Active</strong> counters on Profile and trigger manual sync whenever needed.</p>
     </td>
   </tr>
