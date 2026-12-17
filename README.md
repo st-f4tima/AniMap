@@ -126,30 +126,27 @@ Social media rescue threads are scattered, slow, and easy to miss—especially w
   <tr>
     <td align="center" width="34%" valign="top">
       <a href="https://sdgs.un.org/goals/goal15">
-        <img src="https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-15.jpg" width="105" alt="SDG 15 — Life on Land" />
+        <img src="https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-15.jpg" width="100" alt="SDG 15 — Life on Land" />
       </a>
       <br/><br/>
-      <sub><b>PRIMARY GOAL</b></sub><br/>
-      <strong>SDG 15 · Life on Land</strong>
-      <p align="left">Protects stray, abandoned, and injured cats, dogs, birds, and urban wildlife through faster documentation and verified rescue outcomes.</p>
+      <strong>SDG 15 · Life on Land</strong><br/>
+      <sub>Protects stray and injured animals through faster documentation and verified rescues.</sub>
     </td>
     <td align="center" width="33%" valign="top">
       <a href="https://sdgs.un.org/goals/goal11">
-        <img src="https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-11.jpg" width="105" alt="SDG 11 — Sustainable Cities and Communities" />
+        <img src="https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-11.jpg" width="100" alt="SDG 11 — Sustainable Cities and Communities" />
       </a>
       <br/><br/>
-      <sub><b>SUPPORTING</b></sub><br/>
-      <strong>SDG 11 · Sustainable Cities</strong>
-      <p align="left">Coordinated local response lowers road hazards, supports humane streets, and builds stronger neighborhood care networks.</p>
+      <strong>SDG 11 · Sustainable Cities</strong><br/>
+      <sub>Coordinated local response lowers road hazards and builds humane neighborhood care.</sub>
     </td>
     <td align="center" width="33%" valign="top">
       <a href="https://sdgs.un.org/goals/goal3">
-        <img src="https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-03.jpg" width="105" alt="SDG 3 — Good Health and Well-Being" />
+        <img src="https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-03.jpg" width="100" alt="SDG 3 — Good Health and Well-Being" />
       </a>
       <br/><br/>
-      <sub><b>SUPPORTING</b></sub><br/>
-      <strong>SDG 3 · Good Health &amp; Well-Being</strong>
-      <p align="left">Earlier tracking of sick or injured strays helps responders manage animal health responsibly and reduce zoonotic risks.</p>
+      <strong>SDG 3 · Good Health &amp; Well-Being</strong><br/>
+      <sub>Earlier tracking of sick or injured strays helps manage animal health and reduce zoonotic risks.</sub>
     </td>
   </tr>
 </table>
@@ -243,7 +240,7 @@ flowchart LR
 | :---: | :--- | :--- |
 | ✅ | **Offline-First Core** | 4-step sighting wizard, ≤ 500 KB CameraX compression, `filesDir/outbox` queue, and WorkManager auto-sync. |
 | ✅ | **Live Map & Exclusive Claiming** | `osmdroid` + MapTiler 1–2 km proximity pins, atomic volunteer claiming, and 2 km critical injury alerts. |
-| 🚧 | **Automated FCM Push Delivery** | Cloud Function triggered by `pushOutbox` for native push alerts within 1–2 km even when the app is closed. |
+| ✅  | **Automated FCM Push Delivery** | Cloud Function triggered by `pushOutbox` for native push alerts within 1–2 km even when the app is closed. |
 | 🚧 | **In-App Case Messaging** | Per-report comment threads so volunteers can ask reporters quick follow-up questions on active cases. |
 | 🔮 | **Vet Clinic & Shelter Directory** | Partner clinics and local rescue groups pinned directly on the map with emergency contact handoff. |
 | 🔮 | **Impact Analytics & Heatmaps** | Neighborhood rescue trends and high-incident zone heatmaps to help local groups plan spay/neuter drives. |
