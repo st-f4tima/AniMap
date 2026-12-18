@@ -109,45 +109,47 @@ Social media rescue threads are scattered, slow, and easy to miss—especially w
 <h3 align="center" id="-screenshots">✦ ⋆ ˚｡ 📱 𝐒𝐂𝐑𝐄𝐄𝐍𝐒𝐇𝐎𝐓𝐒 📱 ˚｡ ⋆ ✦</h3>
 <p align="center"><sub>A quick look inside AniMap's core screens.</sub></p>
 
-<table width="100%">
-  <tr>
-    <td align="center" width="33%" valign="top">
-      <img src="assets/Home.png" width="210" alt="Nearby Reports Feed" />
-      <br/><br/>
-      <strong>Nearby Reports</strong><br/>
-      <sub>2 km live feed with species &amp; urgency pills.</sub>
-    </td>
-    <td align="center" width="33%" valign="top">
-      <img src="assets/Map.jpg" width="210" alt="Live Sighting Map" />
-      <br/><br/>
-      <strong>Sighting Map</strong><br/>
-      <sub>Clustered OpenStreetMap pins &amp; radius rings.</sub>
-    </td>
-    <td align="center" width="33%" valign="top">
-      <img src="assets/Details.png" width="210" alt="Sighting Details" />
-      <br/><br/>
-      <strong>Report Details</strong><br/>
-      <sub>Full case info, status timeline &amp; navigation.</sub>
-    </td>
-  </tr>
-</table>
+<div align="center">
+  <table width="100%">
+    <tr>
+      <td align="center" width="33%" valign="top">
+        <img src="assets/Home.png" width="210" alt="Nearby Reports Feed" />
+        <br/><br/>
+        <strong>Nearby Reports</strong><br/>
+        <sub>2 km live feed with species &amp; urgency pills.</sub>
+      </td>
+      <td align="center" width="33%" valign="top">
+        <img src="assets/Map.jpg" width="210" alt="Live Sighting Map" />
+        <br/><br/>
+        <strong>Sighting Map</strong><br/>
+        <sub>Clustered OpenStreetMap pins &amp; radius rings.</sub>
+      </td>
+      <td align="center" width="33%" valign="top">
+        <img src="assets/Details.png" width="210" alt="Sighting Details" />
+        <br/><br/>
+        <strong>Report Details</strong><br/>
+        <sub>Full case info, status timeline &amp; navigation.</sub>
+      </td>
+    </tr>
+  </table>
 
-<table width="70%" align="center">
-  <tr>
-    <td align="center" width="50%" valign="top">
-      <img src="assets/MyTasks.png" width="210" alt="My Tasks" />
-      <br/><br/>
-      <strong>My Tasks</strong><br/>
-      <sub>Active claims, completed rescues &amp; reports.</sub>
-    </td>
-    <td align="center" width="50%" valign="top">
-      <img src="assets/Profile.jpg" width="210" alt="Profile & Outbox Sync" />
-      <br/><br/>
-      <strong>Profile &amp; Sync</strong><br/>
-      <sub>Role switching, stats &amp; offline outbox status.</sub>
-    </td>
-  </tr>
-</table>
+  <table>
+    <tr>
+      <td align="center" width="260" valign="top">
+        <img src="assets/MyTasks.png" width="210" alt="My Tasks" />
+        <br/><br/>
+        <strong>My Tasks</strong><br/>
+        <sub>Active claims, completed rescues &amp; reports.</sub>
+      </td>
+      <td align="center" width="260" valign="top">
+        <img src="assets/Profile.jpg" width="210" alt="Profile & Outbox Sync" />
+        <br/><br/>
+        <strong>Profile &amp; Sync</strong><br/>
+        <sub>Role switching, stats &amp; offline outbox status.</sub>
+      </td>
+    </tr>
+  </table>
+</div>
 
 <br/>
 
@@ -297,37 +299,39 @@ flowchart LR
 <h3 align="center" id="-developers">✦ ⋆ ˚｡ 🐾 𝐃𝐄𝐕𝐄𝐋𝐎𝐏𝐄𝐑𝐒 🐾 ˚｡ ⋆ ✦</h3>
 <p align="center"><sub>Built by the team behind AniMap.</sub></p>
 
-<table width="100%">
-  <tr>
-    <td align="center" width="33%" valign="top">
-      <a href="https://github.com/carissseee">
-        <img src="https://github.com/carissseee.png?size=250" width="100" height="100" alt="carissseee" />
-      </a>
-      <br/><br/>
-      <a href="https://github.com/carissseee">
-        <img src="https://img.shields.io/badge/@carissseee-49B6FF?style=for-the-badge&logo=github&logoColor=white" alt="@carissseee" />
-      </a>
-    </td>
-    <td align="center" width="33%" valign="top">
-      <a href="https://github.com/ennage">
-        <img src="https://github.com/ennage.png?size=250" width="100" height="100" alt="ennage" />
-      </a>
-      <br/><br/>
-      <a href="https://github.com/ennage">
-        <img src="https://img.shields.io/badge/@ennage-7DD3B0?style=for-the-badge&logo=github&logoColor=1E293B" alt="@ennage" />
-      </a>
-    </td>
-    <td align="center" width="33%" valign="top">
-      <a href="https://github.com/st-f4tima">
-        <img src="https://github.com/st-f4tima.png?size=250" width="100" height="100" alt="st-f4tima" />
-      </a>
-      <br/><br/>
-      <a href="https://github.com/st-f4tima">
-        <img src="https://img.shields.io/badge/@st--f4tima-F8A563?style=for-the-badge&logo=github&logoColor=1E293B" alt="@st-f4tima" />
-      </a>
-    </td>
-  </tr>
-</table>
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="200" valign="top">
+        <a href="https://github.com/carissseee">
+          <img src="https://github.com/carissseee.png?size=250" width="100" height="100" alt="carissseee" />
+        </a>
+        <br/><br/>
+        <a href="https://github.com/carissseee">
+          <img src="https://img.shields.io/badge/@carissseee-49B6FF?style=for-the-badge&logo=github&logoColor=white" alt="@carissseee" />
+        </a>
+      </td>
+      <td align="center" width="200" valign="top">
+        <a href="https://github.com/ennage">
+          <img src="https://github.com/ennage.png?size=250" width="100" height="100" alt="ennage" />
+        </a>
+        <br/><br/>
+        <a href="https://github.com/ennage">
+          <img src="https://img.shields.io/badge/@ennage-7DD3B0?style=for-the-badge&logo=github&logoColor=1E293B" alt="@ennage" />
+        </a>
+      </td>
+      <td align="center" width="200" valign="top">
+        <a href="https://github.com/st-f4tima">
+          <img src="https://github.com/st-f4tima.png?size=250" width="100" height="100" alt="st-f4tima" />
+        </a>
+        <br/><br/>
+        <a href="https://github.com/st-f4tima">
+          <img src="https://img.shields.io/badge/@st--f4tima-F8A563?style=for-the-badge&logo=github&logoColor=1E293B" alt="@st-f4tima" />
+        </a>
+      </td>
+    </tr>
+  </table>
+</div>
 
 <br/>
 
